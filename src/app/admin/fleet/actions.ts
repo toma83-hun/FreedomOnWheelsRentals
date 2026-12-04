@@ -1,0 +1,83 @@
+"use server";
+import { adminAction, str, int, cents, bool, AdminInputError, revalidatePublic } from "../_lib";
+import { one, q } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { savePublicImage } from "@/lib/media";
+import { deleteFile } from "@/lib/storage";
+import { redirect } from "next/navigation";
+
+const back = (fd: FormData) => `/admin/fleet/${str(fd, "id")}`;
+
+function parseSpecs(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of text.split("\n")) { const i = line.indexOf(":"); if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
+  return out;
+}
+const lines = (t: string) => t.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 80);
+
+export const saveVehicle = adminAction(async (admin, fd) => {
+  const id = str(fd, "id");
+  const slug = str(fd, "slug", 100).toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+  if (!slug) throw new AdminInputError("URL slug is required");
+  const rules = { petsAllowed: str(fd, "pets") === "yes" ? true : str(fd, "pets") === "no" ? false : null, smokingAllowed: false };
+  await q(`UPDATE vehicles SET name=$2, slug=$3, year=$4, make=$5, model=$6, vehicle_class=$7, length_ft=$8, sleeps=$9, seatbelts=$10, tagline=$11, description=$12,
+           specs=$13, amenities=$14, included_equipment=$15, rules=$16, is_active=$17, data_verified=$18, sort_order=coalesce($19, sort_order),
+           base_nightly_cents=$20, weekend_nightly_cents=$21, min_nights=$22, max_nights=$23, turnaround_days=$24, included_miles_per_night=$25, extra_mile_cents=$26,
+           generator_hours_per_night=$27, extra_generator_hour_cents=$28, security_deposit_cents=$29, seo_title=$30, seo_description=$31, owner_id=coalesce(nullif($32,'')::uuid, owner_id), updated_at=now() WHERE id=$1`,
+    [id, str(fd, "name", 120), slug, int(fd, "year"), str(fd, "make", 60) || null, str(fd, "model", 60) || null, str(fd, "vehicle_class", 60) || null,
+      str(fd, "length_ft") || null, int(fd, "sleeps"), int(fd, "seatbelts"), str(fd, "tagline", 200) || null, str(fd, "description", 20000),
+      JSON.stringify(parseSpecs(str(fd, "specs", 10000))), JSON.stringify(lines(str(fd, "amenities", 5000))), JSON.stringify(lines(str(fd, "equipment", 5000))), JSON.stringify(rules),
+      bool(fd, "is_active"), bool(fd, "data_verified"), int(fd, "sort_order"),
+      cents(fd, "base_nightly") ?? 0, cents(fd, "weekend_nightly"), int(fd, "min_nights") ?? 1, int(fd, "max_nights"), int(fd, "turnaround_days") ?? 0,
+      str(fd, "unlimited_miles") === "on" ? null : int(fd, "included_miles"), cents(fd, "extra_mile") ?? 0,
+      str(fd, "unlimited_generator") === "on" ? null : int(fd, "generator_hours"), cents(fd, "extra_generator") ?? 0, cents(fd, "deposit") ?? 0,
+      str(fd, "seo_title", 120) || null, str(fd, "seo_description", 300) || null, str(fd, "owner_id")]);
+  await audit(admin.id, "vehicle.update", "vehicle", id, { active: bool(fd, "is_active") });
+  revalidatePublic();
+  return "Vehicle saved";
+}, { back });
+
+export const createVehicle = async (fd: FormData) => {
+  await adminAction(async (admin, f) => {
+    const name = str(f, "name", 120);
+    if (!name) throw new AdminInputError("Name required");
+    const slug = `${name}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+    const owner = await one<{ id: string }>("SELECT id FROM vehicle_owners WHERE is_business LIMIT 1");
+    const v = await one<{ id: string }>("INSERT INTO vehicles(name, slug, owner_id, is_active) VALUES ($1,$2,$3,false) RETURNING id", [name, slug, owner?.id ?? null]);
+    await audit(admin.id, "vehicle.create", "vehicle", v!.id);
+    redirect(`/admin/fleet/${v!.id}?msg=Created — fill in the details and activate when ready`);
+  }, { back: () => "/admin/fleet" })(fd);
+};
+
+export const uploadPhotos = adminAction(async (admin, fd) => {
+  const id = str(fd, "id");
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) throw new AdminInputError("Choose at least one photo");
+  if (!bool(fd, "authorized")) throw new AdminInputError("Please confirm you own or are authorized to use these photos");
+  const alt = str(fd, "alt", 300);
+  if (alt.length < 5) throw new AdminInputError("Add a short description (alt text) for accessibility and SEO");
+  const category = str(fd, "category");
+  const max = await one<{ m: number }>("SELECT coalesce(max(sort_order),0)::int m FROM vehicle_photos WHERE vehicle_id=$1", [id]);
+  let i = max?.m ?? 0;
+  for (const f of files.slice(0, 20)) {
+    const m = await savePublicImage(f, alt, `Uploaded by owner ${new Date().toISOString().slice(0, 10)}`);
+    await q("INSERT INTO vehicle_photos(vehicle_id, media_id, category, alt, sort_order) VALUES ($1,$2,$3,$4,$5)", [id, m.id, ["exterior", "interior", "amenity", "other"].includes(category) ? category : "other", alt, ++i]);
+  }
+  await audit(admin.id, "vehicle.photos_upload", "vehicle", id, { count: files.length });
+  revalidatePublic();
+  return `${files.length} photo(s) uploaded`;
+}, { back });
+
+export const updatePhoto = adminAction(async (admin, fd) => {
+  const pid = str(fd, "photoId");
+  if (str(fd, "op") === "delete") {
+    const r = await one<{ storage_key: string; media_id: string }>("DELETE FROM vehicle_photos p USING media m WHERE p.id=$1 AND m.id=p.media_id RETURNING m.storage_key, p.media_id", [pid]);
+    if (r) { await q("DELETE FROM media WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM posts WHERE cover_media_id=$1)", [r.media_id]); await deleteFile(r.storage_key); }
+    revalidatePublic();
+    return "Photo deleted";
+  }
+  if (str(fd, "op") === "first") await q("UPDATE vehicle_photos SET sort_order = (SELECT coalesce(min(sort_order),0) - 1 FROM vehicle_photos WHERE vehicle_id=$2) WHERE id=$1", [pid, str(fd, "id")]);
+  else await q("UPDATE vehicle_photos SET alt=$2, category=$3 WHERE id=$1", [pid, str(fd, "alt", 300), str(fd, "category")]);
+  revalidatePublic();
+  return "Photo updated";
+}, { back });

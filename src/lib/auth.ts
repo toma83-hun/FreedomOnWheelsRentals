@@ -1,0 +1,114 @@
+import "server-only";
+import { cache } from "react";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { hash, verify } from "@node-rs/argon2";
+import { one, q } from "./db";
+import { randomToken, sha256 } from "./crypto";
+
+export const SESSION_COOKIE = "fow_session";
+const SESSION_DAYS = 30;
+const ADMIN_SESSION_HOURS = 12;
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  role: "customer" | "admin" | "vehicle_owner";
+  totp_enabled: boolean;
+  marketing_consent: boolean;
+};
+
+export async function hashPassword(pw: string) {
+  // argon2id, OWASP-recommended parameters
+  return hash(pw, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+}
+export async function verifyPassword(stored: string | null, pw: string) {
+  if (!stored) return false;
+  try { return await verify(stored, pw); } catch { return false; }
+}
+
+export function passwordProblems(pw: string): string | null {
+  if (pw.length < 10) return "Password must be at least 10 characters.";
+  if (pw.length > 200) return "Password is too long.";
+  if (/^(.)\1+$/.test(pw) || ["password123", "1234567890", "qwertyuiop"].includes(pw.toLowerCase())) return "Please choose a less common password.";
+  return null;
+}
+
+export async function clientIp(): Promise<string> {
+  const h = await headers();
+  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
+}
+
+export async function createSession(userId: string, opts: { mfaPassed: boolean; admin: boolean }) {
+  const token = randomToken(32);
+  const h = await headers();
+  const hours = opts.admin ? ADMIN_SESSION_HOURS : SESSION_DAYS * 24;
+  const expires = new Date(Date.now() + hours * 3600_000);
+  await q("INSERT INTO sessions(id, user_id, mfa_passed, ip, user_agent, expires_at) VALUES ($1,$2,$3,$4,$5,$6)", [
+    sha256(token), userId, opts.mfaPassed, await clientIp(), (h.get("user-agent") ?? "").slice(0, 300), expires,
+  ]);
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires,
+  });
+}
+
+export const getSession = cache(async (): Promise<{ user: User; sessionId: string; mfaPassed: boolean } | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const row = await one<User & { session_id: string; mfa_passed: boolean }>(
+    `SELECT u.id, u.email, u.name, u.phone, u.role, u.totp_enabled, u.marketing_consent, s.id AS session_id, s.mfa_passed
+       FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.id = $1 AND s.expires_at > now() AND u.deleted_at IS NULL`,
+    [sha256(token)],
+  );
+  if (!row) return null;
+  const { session_id, mfa_passed, ...user } = row;
+  return { user, sessionId: session_id, mfaPassed: mfa_passed };
+});
+
+export async function getUser(): Promise<User | null> {
+  return (await getSession())?.user ?? null;
+}
+
+export async function requireUser(next = "/account"): Promise<User> {
+  const s = await getSession();
+  if (!s) redirect(`/login?next=${encodeURIComponent(next)}`);
+  return s.user;
+}
+
+export function adminMfaRequired() {
+  return process.env.REQUIRE_ADMIN_MFA !== "no";
+}
+
+/** Gate for every admin page, action and API route. */
+export async function requireAdmin(): Promise<User> {
+  const s = await getSession();
+  if (!s) redirect("/login?next=/admin");
+  if (s.user.role !== "admin") redirect("/account");
+  if (adminMfaRequired()) {
+    if (!s.user.totp_enabled) redirect("/mfa/setup");
+    if (!s.mfaPassed) redirect("/mfa");
+  }
+  return s.user;
+}
+
+/** Non-redirecting variant for route handlers. */
+export async function adminOrNull(): Promise<User | null> {
+  const s = await getSession();
+  if (!s || s.user.role !== "admin") return null;
+  if (adminMfaRequired() && (!s.user.totp_enabled || !s.mfaPassed)) return null;
+  return s.user;
+}
+
+export async function destroySession() {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) await q("DELETE FROM sessions WHERE id = $1", [sha256(token)]);
+  jar.delete(SESSION_COOKIE);
+}

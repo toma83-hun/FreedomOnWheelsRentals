@@ -1,0 +1,368 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { isExclusionViolation, one, q, tx, type Db, pool } from "./db";
+import { addDays, todayLA } from "./dates";
+import { calculateQuote, type Extra, type Fee, type Promo, type Quote, type QuoteInput, type RateRule, type Tax, type VehiclePricing } from "./pricing";
+import { getSettings } from "./settings";
+import { audit } from "./audit";
+import { randomBytes } from "node:crypto";
+
+export type Vehicle = VehiclePricing & {
+  slug: string; name: string; year: number | null; make: string | null; model: string | null;
+  vehicle_class: string | null; length_ft: string | null; sleeps: number | null; seatbelts: number | null;
+  tagline: string | null; description: string; specs: Record<string, string>; amenities: string[];
+  included_equipment: string[]; rules: Record<string, unknown>; is_active: boolean; data_verified: boolean;
+  turnaround_days: number; seo_title: string | null; seo_description: string | null; sort_order: number; owner_id: string | null;
+};
+
+export type BookingStatus = "requested" | "approved" | "confirmed" | "in_progress" | "completed" | "declined" | "cancelled" | "expired";
+export type Booking = {
+  id: string; ref: string; vehicle_id: string; customer_id: string | null; source: string; status: BookingStatus;
+  start_date: string; end_date: string; guests: number | null; pets: boolean; delivery_requested: boolean;
+  delivery_address: string | null; customer_message: string | null; internal_notes: string | null; quote: Quote;
+  total_cents: number; deposit_cents: number; reservation_payment_cents: number; balance_due_date: string | null;
+  hold_expires_at: string | null; payment_due_at: string | null; external_ref: string | null; created_at: string;
+  pickup_time: string | null; return_time: string | null; cancellation_reason: string | null;
+};
+
+export class BookingError extends Error {}
+
+export async function getVehicleBySlug(slug: string, db: Db = pool) {
+  return one<Vehicle>("SELECT * FROM vehicles WHERE slug = $1", [slug], db);
+}
+export async function getVehicle(id: string, db: Db = pool) {
+  return one<Vehicle>("SELECT * FROM vehicles WHERE id = $1", [id], db);
+}
+export async function listActiveVehicles() {
+  return q<Vehicle>("SELECT * FROM vehicles WHERE is_active ORDER BY sort_order, name");
+}
+
+export async function loadPricingData(vehicleId: string, db: Db = pool) {
+  const [rules, fees, extras, taxes] = await Promise.all([
+    q<RateRule>("SELECT * FROM rate_rules WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active", [vehicleId], db),
+    q<Fee>("SELECT * FROM fees WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db),
+    q<Extra>("SELECT * FROM extras WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db),
+    q<Tax>("SELECT * FROM taxes WHERE is_active", [], db),
+  ]);
+  return { rules, fees, extras, taxes };
+}
+
+export async function isReturningCustomer(userId: string | null | undefined, db: Db = pool) {
+  if (!userId) return false;
+  const r = await one<{ n: number }>("SELECT count(*)::int AS n FROM bookings WHERE customer_id = $1 AND status IN ('completed')", [userId], db);
+  return (r?.n ?? 0) > 0;
+}
+
+export async function buildQuote(vehicle: Vehicle, input: Omit<QuoteInput, "today" | "returningCustomer">, userId?: string | null, db: Db = pool): Promise<Quote> {
+  const settings = await getSettings();
+  const data = await loadPricingData(vehicle.id, db);
+  const promo = input.promoCode ? await one<Promo>("SELECT * FROM promo_codes WHERE upper(code) = upper($1)", [input.promoCode.trim()], db) : null;
+  const returningCustomer = await isReturningCustomer(userId, db);
+  return calculateQuote(vehicle, { ...data, promo }, settings.pricing, { ...input, today: todayLA(), returningCustomer });
+}
+
+// ---------------- Availability ----------------
+export type DayState = "available" | "pending" | "confirmed" | "blocked" | "maintenance" | "external" | "past";
+export type OccupancyRow = { id: string; vehicle_id: string; start: string; end: string; kind: string; booking_id: string | null; label: string | null; expires_at: string | null };
+
+export async function releaseExpiredHolds(db: Db = pool) {
+  await q("UPDATE occupancy SET active = false WHERE active AND kind = 'hold' AND expires_at < now()", [], db);
+}
+
+export async function occupancyBetween(vehicleId: string | null, from: string, to: string, db: Db = pool): Promise<OccupancyRow[]> {
+  return q<OccupancyRow>(
+    `SELECT id, vehicle_id, lower(period)::text AS start, upper(period)::text AS "end", kind, booking_id, label, expires_at
+       FROM occupancy
+      WHERE active AND (kind <> 'hold' OR expires_at > now())
+        AND ($1::uuid IS NULL OR vehicle_id = $1) AND period && daterange($2::date, $3::date, '[)')
+      ORDER BY lower(period)`,
+    [vehicleId, from, to],
+    db,
+  );
+}
+
+/** Public availability: only "available" or "unavailable" per night — no details leak. Always computed live. */
+export async function publicAvailability(vehicleId: string, from: string, to: string) {
+  const rows = await occupancyBetween(vehicleId, from, to);
+  const today = todayLA();
+  const unavailable: string[] = [];
+  for (let d = from; d < to; d = addDays(d, 1)) {
+    if (d < today || rows.some((r) => d >= r.start && d < r.end)) unavailable.push(d);
+  }
+  return { from, to, unavailable, generatedAt: new Date().toISOString() };
+}
+
+function makeRef() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const b = randomBytes(6);
+  return "FOW-" + Array.from(b, (x) => alphabet[x % alphabet.length]).join("");
+}
+
+async function logEvent(c: Db, bookingId: string, type: string, message: string | null, actorId: string | null) {
+  await q("INSERT INTO booking_events(booking_id, type, message, actor_id) VALUES ($1,$2,$3,$4)", [bookingId, type, message, actorId], c);
+}
+
+// ---------------- Requests ----------------
+export type RequestInput = {
+  vehicleId: string;
+  customerId: string;
+  start: string;
+  end: string;
+  guests?: number;
+  pets?: boolean;
+  delivery?: boolean;
+  deliveryAddress?: string;
+  deliveryMiles?: number;
+  extras?: { id: string; qty: number }[];
+  promoCode?: string | null;
+  message?: string;
+};
+
+export async function createBookingRequest(input: RequestInput): Promise<Booking> {
+  const settings = await getSettings();
+  try {
+    return await tx(async (c) => {
+      const vehicle = await getVehicle(input.vehicleId, c);
+      if (!vehicle || !vehicle.is_active) throw new BookingError("This RV is not currently available for booking.");
+      const quote = await buildQuote(vehicle, {
+        start: input.start, end: input.end, pets: input.pets, delivery: input.delivery, deliveryMiles: input.deliveryMiles,
+        extras: input.extras, promoCode: input.promoCode,
+      }, input.customerId, c);
+      if (!quote.ok) throw new BookingError(quote.errors.join(" "));
+      if (input.promoCode && quote.promoError) throw new BookingError(quote.promoError);
+      if (input.pets && vehicle.rules?.petsAllowed === false) throw new BookingError("Pets are not permitted in this RV.");
+
+      await releaseExpiredHolds(c);
+      const holdExpires = new Date(Date.now() + settings.booking.holdHours * 3600_000);
+      const status: BookingStatus = settings.booking.autoConfirm ? "approved" : "requested";
+      const paymentDue = settings.booking.autoConfirm ? new Date(Date.now() + settings.booking.paymentWindowHours * 3600_000) : null;
+      const b = await one<Booking>(
+        `INSERT INTO bookings (ref, vehicle_id, customer_id, source, status, start_date, end_date, guests, pets, delivery_requested,
+            delivery_address, delivery_miles, customer_message, quote, total_cents, deposit_cents, reservation_payment_cents,
+            balance_due_date, promo_code_id, hold_expires_at, payment_due_at, approved_at)
+         VALUES ($1,$2,$3,'direct',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20, CASE WHEN $4 = 'approved' THEN now() END)
+         RETURNING *`,
+        [makeRef(), vehicle.id, input.customerId, status, input.start, input.end, input.guests ?? null, !!input.pets, !!input.delivery,
+          input.deliveryAddress ?? null, input.deliveryMiles ?? null, input.message?.slice(0, 2000) ?? null, JSON.stringify(quote),
+          quote.totalCents, quote.depositCents, quote.reservationPaymentCents, quote.balanceDueDate, quote.promo?.id ?? null,
+          paymentDue ?? holdExpires, paymentDue],
+        c,
+      );
+      if (!b) throw new Error("insert failed");
+      await q(
+        `INSERT INTO occupancy (vehicle_id, period, kind, booking_id, expires_at, label)
+         VALUES ($1, daterange($2::date, $3::date, '[)'), 'hold', $4, $5, $6)`,
+        [vehicle.id, input.start, addDays(input.end, vehicle.turnaround_days), b.id, paymentDue ?? holdExpires, `Request ${b.ref}`],
+        c,
+      );
+      if (quote.promo) await q("UPDATE promo_codes SET redemptions = redemptions + 1 WHERE id = $1", [quote.promo.id], c);
+      await logEvent(c, b.id, "requested", null, input.customerId);
+      return b;
+    });
+  } catch (e) {
+    if (isExclusionViolation(e)) throw new BookingError("Sorry — those dates were just reserved or are no longer available. Please choose different dates.");
+    throw e;
+  }
+}
+
+async function lockBooking(c: PoolClient, id: string) {
+  const b = await one<Booking>("SELECT * FROM bookings WHERE id = $1 FOR UPDATE", [id], c);
+  if (!b) throw new BookingError("Booking not found");
+  return b;
+}
+
+/** Ensure the booking has an active occupancy of the given kind; throws BookingError on conflict. */
+async function setOccupancy(c: PoolClient, b: Booking, kind: "hold" | "confirmed", expiresAt: Date | null) {
+  const v = await getVehicle(b.vehicle_id, c);
+  const end = addDays(b.end_date, v?.turnaround_days ?? 0);
+  await q("SAVEPOINT occ", [], c);
+  try {
+    await q("UPDATE occupancy SET active = false WHERE booking_id = $1 AND active", [b.id], c);
+    await releaseExpiredHolds(c);
+    await q(
+      `INSERT INTO occupancy (vehicle_id, period, kind, booking_id, expires_at, label) VALUES ($1, daterange($2::date,$3::date,'[)'), $4, $5, $6, $7)`,
+      [b.vehicle_id, b.start_date, end, kind, b.id, kind === "hold" ? expiresAt : null, `${kind === "hold" ? "Pending" : "Booking"} ${b.ref}`],
+      c,
+    );
+    await q("RELEASE SAVEPOINT occ", [], c);
+  } catch (e) {
+    await q("ROLLBACK TO SAVEPOINT occ", [], c);
+    if (isExclusionViolation(e)) throw new BookingError("These dates now overlap another reservation or block.");
+    throw e;
+  }
+}
+
+export async function approveBooking(id: string, adminId: string) {
+  const settings = await getSettings();
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    if (b.status !== "requested") throw new BookingError(`Cannot approve a booking that is ${b.status}.`);
+    const due = new Date(Date.now() + settings.booking.paymentWindowHours * 3600_000);
+    await setOccupancy(c, b, "hold", due);
+    const out = await one<Booking>("UPDATE bookings SET status='approved', approved_at=now(), payment_due_at=$2, hold_expires_at=$2, updated_at=now() WHERE id=$1 RETURNING *", [id, due], c);
+    await logEvent(c, id, "approved", null, adminId);
+    await audit(adminId, "booking.approve", "booking", id, null, null, c);
+    return out!;
+  });
+}
+
+export async function declineBooking(id: string, adminId: string, reason: string) {
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    if (!["requested", "approved"].includes(b.status)) throw new BookingError(`Cannot decline a booking that is ${b.status}.`);
+    await q("UPDATE occupancy SET active=false WHERE booking_id=$1", [id], c);
+    if (b.quote?.promo) await q("UPDATE promo_codes SET redemptions = greatest(0, redemptions - 1) WHERE id = $1", [b.quote.promo.id], c);
+    const out = await one<Booking>("UPDATE bookings SET status='declined', cancellation_reason=$2, updated_at=now() WHERE id=$1 RETURNING *", [id, reason || null], c);
+    await logEvent(c, id, "declined", reason || null, adminId);
+    await audit(adminId, "booking.decline", "booking", id, { reason }, null, c);
+    return out!;
+  });
+}
+
+/** Called when the reservation (or full) payment succeeds. Idempotent. */
+export async function confirmBooking(id: string, c: PoolClient): Promise<{ confirmed: boolean; conflict: boolean }> {
+  const b = await lockBooking(c, id);
+  if (["confirmed", "in_progress", "completed"].includes(b.status)) return { confirmed: true, conflict: false };
+  if (!["approved", "requested", "expired"].includes(b.status)) return { confirmed: false, conflict: false };
+  try {
+    await setOccupancy(c, b, "confirmed", null);
+  } catch (e) {
+    if (e instanceof BookingError) {
+      await logEvent(c, id, "conflict", "Payment received but dates are no longer available — refund required.", null);
+      return { confirmed: false, conflict: true };
+    }
+    throw e;
+  }
+  await q("UPDATE bookings SET status='confirmed', confirmed_at=now(), hold_expires_at=NULL, payment_due_at=NULL, updated_at=now() WHERE id=$1", [id], c);
+  await logEvent(c, id, "confirmed", null, null);
+  return { confirmed: true, conflict: false };
+}
+
+export async function cancelBooking(id: string, actorId: string, reason: string, byCustomer: boolean) {
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    if (!["requested", "approved", "confirmed"].includes(b.status)) throw new BookingError(`Cannot cancel a booking that is ${b.status}.`);
+    if (byCustomer && b.customer_id !== actorId) throw new BookingError("Not allowed.");
+    await q("UPDATE occupancy SET active=false WHERE booking_id=$1", [id], c);
+    const out = await one<Booking>("UPDATE bookings SET status='cancelled', cancelled_at=now(), cancellation_reason=$2, updated_at=now() WHERE id=$1 RETURNING *", [id, reason || null], c);
+    await logEvent(c, id, "cancelled", `${byCustomer ? "Customer" : "Owner"}: ${reason || "no reason given"}`, actorId);
+    await audit(actorId, "booking.cancel", "booking", id, { reason, byCustomer }, null, c);
+    return out!;
+  });
+}
+
+export async function setBookingStatus(id: string, adminId: string, status: "in_progress" | "completed") {
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    const allowed = status === "in_progress" ? ["confirmed"] : ["confirmed", "in_progress"];
+    if (!allowed.includes(b.status)) throw new BookingError(`Cannot mark a ${b.status} booking as ${status}.`);
+    await q("UPDATE bookings SET status=$2, updated_at=now() WHERE id=$1", [id, status], c);
+    await logEvent(c, id, status, null, adminId);
+    await audit(adminId, `booking.${status}`, "booking", id, null, null, c);
+  });
+}
+
+/** Owner changes dates of an existing booking (validated against the exclusion constraint). */
+export async function changeBookingDates(id: string, adminId: string, start: string, end: string, newTotalCents?: number) {
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    if (!["requested", "approved", "confirmed"].includes(b.status)) throw new BookingError("Only open bookings can be modified.");
+    if (end <= start) throw new BookingError("Return must be after pickup.");
+    const updated = { ...b, start_date: start, end_date: end };
+    const kind = b.status === "confirmed" ? "confirmed" : "hold";
+    await setOccupancy(c, updated, kind, kind === "hold" ? new Date(b.hold_expires_at ?? Date.now() + 86400_000) : null);
+    await q("UPDATE bookings SET start_date=$2, end_date=$3, total_cents=coalesce($4,total_cents), updated_at=now() WHERE id=$1", [id, start, end, newTotalCents ?? null], c);
+    await logEvent(c, id, "modified", `Dates changed ${b.start_date}→${start}, ${b.end_date}→${end}`, adminId);
+    await audit(adminId, "booking.modify", "booking", id, { from: [b.start_date, b.end_date], to: [start, end], newTotalCents }, null, c);
+  });
+}
+
+export type ManualBookingInput = {
+  vehicleId: string; start: string; end: string; source: string; totalCents: number; customerName?: string;
+  customerEmail?: string; customerPhone?: string; externalRef?: string; notes?: string; depositCents?: number;
+};
+
+/** Owner-entered reservation (phone, repeat guest or marketplace booking) — confirmed immediately. */
+export async function createManualBooking(input: ManualBookingInput, adminId: string): Promise<Booking> {
+  try {
+    return await tx(async (c) => {
+      const vehicle = await getVehicle(input.vehicleId, c);
+      if (!vehicle) throw new BookingError("Vehicle not found");
+      if (input.end <= input.start) throw new BookingError("Return must be after pickup.");
+      let customerId: string | null = null;
+      if (input.customerEmail) {
+        const existing = await one<{ id: string }>("SELECT id FROM users WHERE lower(email)=lower($1)", [input.customerEmail], c);
+        customerId = existing?.id ?? (await one<{ id: string }>(
+          "INSERT INTO users(email, name, phone, role) VALUES ($1,$2,$3,'customer') RETURNING id",
+          [input.customerEmail.toLowerCase(), input.customerName || input.customerEmail, input.customerPhone ?? null], c))!.id;
+      }
+      const quote = { manual: true, lines: [{ code: "manual", kind: "rental", label: `Manual booking (${input.source})`, amountCents: input.totalCents, taxable: false }], totalCents: input.totalCents, nights: 0 };
+      const b = await one<Booking>(
+        `INSERT INTO bookings (ref, vehicle_id, customer_id, source, status, start_date, end_date, quote, total_cents, deposit_cents,
+           reservation_payment_cents, external_ref, internal_notes, confirmed_at)
+         VALUES ($1,$2,$3,$4,'confirmed',$5,$6,$7,$8,$9,0,$10,$11, now()) RETURNING *`,
+        [makeRef(), vehicle.id, customerId, input.source, input.start, input.end, JSON.stringify(quote), input.totalCents,
+          input.depositCents ?? 0, input.externalRef ?? null, [input.customerName && !input.customerEmail ? `Guest: ${input.customerName}` : null, input.customerPhone ? `Phone: ${input.customerPhone}` : null, input.notes].filter(Boolean).join("\n") || null],
+        c,
+      );
+      await releaseExpiredHolds(c);
+      await q(
+        `INSERT INTO occupancy (vehicle_id, period, kind, booking_id, label, created_by) VALUES ($1, daterange($2::date,$3::date,'[)'), 'confirmed', $4, $5, $6)`,
+        [vehicle.id, input.start, addDays(input.end, vehicle.turnaround_days), b!.id, `${input.source} ${b!.ref}`, adminId], c,
+      );
+      await logEvent(c, b!.id, "manual_created", `Source: ${input.source}`, adminId);
+      await audit(adminId, "booking.manual_create", "booking", b!.id, input, null, c);
+      return b!;
+    });
+  } catch (e) {
+    if (isExclusionViolation(e)) throw new BookingError("Those dates overlap an existing reservation, pending request or block.");
+    throw e;
+  }
+}
+
+export async function addBlock(vehicleId: string, start: string, end: string, kind: "blocked" | "maintenance" | "external", label: string, adminId: string) {
+  if (end <= start) throw new BookingError("End date must be after start date.");
+  try {
+    await tx(async (c) => {
+      await releaseExpiredHolds(c);
+      const r = await one<{ id: string }>(
+        `INSERT INTO occupancy (vehicle_id, period, kind, label, created_by) VALUES ($1, daterange($2::date,$3::date,'[)'), $4, $5, $6) RETURNING id`,
+        [vehicleId, start, end, kind, label || null, adminId], c,
+      );
+      await audit(adminId, "calendar.block", "occupancy", r!.id, { vehicleId, start, end, kind, label }, null, c);
+    });
+  } catch (e) {
+    if (isExclusionViolation(e)) throw new BookingError("Those dates overlap an existing reservation, pending request or block.");
+    throw e;
+  }
+}
+
+export async function removeBlock(id: string, adminId: string) {
+  const r = await one<{ id: string }>("UPDATE occupancy SET active=false WHERE id=$1 AND booking_id IS NULL AND active RETURNING id", [id]);
+  if (!r) throw new BookingError("Block not found (reservations must be cancelled from the booking page).");
+  await audit(adminId, "calendar.unblock", "occupancy", id);
+}
+
+/** Housekeeping: expire unanswered requests and unpaid approvals. Returns affected bookings. */
+export async function expireStaleBookings(): Promise<Booking[]> {
+  return tx(async (c) => {
+    const rows = await q<Booking>(
+      `UPDATE bookings SET status='expired', updated_at=now()
+        WHERE status IN ('requested','approved') AND hold_expires_at IS NOT NULL AND hold_expires_at < now()
+        RETURNING *`, [], c);
+    for (const b of rows) {
+      await q("UPDATE occupancy SET active=false WHERE booking_id=$1", [b.id], c);
+      await logEvent(c, b.id, "expired", b.status === "approved" ? "Payment window elapsed" : "Request not answered in time", null);
+    }
+    await releaseExpiredHolds(c);
+    return rows;
+  });
+}
+
+export async function paidCents(bookingId: string, db: Db = pool) {
+  const r = await one<{ paid: number }>(
+    `SELECT coalesce(sum(amount_cents - refunded_cents),0)::int AS paid FROM payments
+      WHERE booking_id=$1 AND status IN ('succeeded','partially_refunded','refunded') AND purpose IN ('reservation','balance','full','manual')`,
+    [bookingId], db);
+  return r?.paid ?? 0;
+}

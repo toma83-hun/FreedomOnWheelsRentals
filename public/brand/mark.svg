@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f3a2e"/><stop offset="1" stop-color="#0f1e17"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c46a"/><stop offset="1" stop-color="#c8692c"/></linearGradient>
+    <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <circle cx="256" cy="226" r="100" fill="url(#sun)"/>
+    <path d="M0 340 L150 228 L214 282 L292 192 L384 272 L512 196 L512 512 L0 512 Z" fill="#2c4d3d"/>
+    <path d="M0 380 L130 322 L230 362 L330 304 L512 358 L512 512 L0 512 Z" fill="#16291f"/>
+    <path d="M214 512 C 236 446, 262 404, 256 366 C 298 404, 304 452, 346 512 Z" fill="#f4efe6"/>
+    <path d="M266 504 C 272 466, 278 430, 268 396" stroke="#c8692c" stroke-width="9" stroke-dasharray="22 18" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

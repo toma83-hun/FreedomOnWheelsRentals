@@ -1,0 +1,53 @@
+import "server-only";
+import { Pool, type PoolClient, type QueryResultRow } from "pg";
+
+declare global {
+  var __fowPool: Pool | undefined;
+}
+
+function makePool() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  return new Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 10) });
+}
+
+export const pool: Pool = globalThis.__fowPool ?? (globalThis.__fowPool = makePool());
+
+// Return DATE columns as 'YYYY-MM-DD' strings (no timezone shifting).
+import pg from "pg";
+pg.types.setTypeParser(1082, (v) => v);
+
+export type Db = Pool | PoolClient;
+
+export async function q<T extends QueryResultRow = QueryResultRow>(sql: string, params: unknown[] = [], db: Db = pool): Promise<T[]> {
+  const r = await db.query<T>(sql, params as never[]);
+  return r.rows;
+}
+
+export async function one<T extends QueryResultRow = QueryResultRow>(sql: string, params: unknown[] = [], db: Db = pool): Promise<T | null> {
+  const rows = await q<T>(sql, params, db);
+  return rows[0] ?? null;
+}
+
+export async function tx<T>(fn: (c: PoolClient) => Promise<T>, isolation: "READ COMMITTED" | "SERIALIZABLE" = "READ COMMITTED"): Promise<T> {
+  const c = await pool.connect();
+  try {
+    await c.query(`BEGIN ISOLATION LEVEL ${isolation}`);
+    const out = await fn(c);
+    await c.query("COMMIT");
+    return out;
+  } catch (e) {
+    await c.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+/** Postgres error helpers */
+export function isExclusionViolation(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: string }).code === "23P01";
+}
+export function isUniqueViolation(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: string }).code === "23505";
+}
