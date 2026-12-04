@@ -205,3 +205,16 @@ Consolidated in **docs/OWNER-INPUTS.md**: business contact details, RV fact veri
 - Should 'unsafe-inline' be removed via nonces?
 - Is per-request rendering fast enough on the chosen VPS?
 - Are the cancellation tiers and the 30% reservation payment right for this business?
+
+## 21. Assignment #002 update (source preservation, review package, preview)
+| Item | Result |
+|------|--------|
+| GitHub private repository | **Not created: blocked.** This session has no authorised GitHub access (no account connected; the command-line token was invalid). Owner steps: GITHUB-SETUP.md (about 3 minutes). |
+| Source backup with full Git history | Git bundle + source zip + SHA-256 checksums, regenerated at the final commit. Restored into a fresh folder and re-tested. |
+| Secrets scan | Full history scanned before packaging: no keys, tokens, private keys, passwords or real customer data. `.env.example` contains placeholders only. Its sender address was changed to `example.com` because the business domain is not owned. |
+| Private preview | No public link: that would require public deployment. Instead: (1) a one-command **local private preview** (`docker-compose.preview.yml`, bound to this computer only, simulated payments, noindex), tested with the E2E suite; (2) a **walkthrough gallery**: 4 videos and 48 desktop/phone screenshots of every requested area. See PREVIEW.md. |
+| Scope corrections | Marketplace calendar sync: out of scope by owner decision. Insurance: owner-handled. Paid ads: prohibited. STATUS and REPORT updated. |
+| Organic marketing review | ORGANIC-MARKETING.md. **Found and fixed a real bug**: the booking funnel's "price quote" step was never recorded. Missing items: SEO management UI and redirect manager (≈2 days, recommended before launch). |
+| Hosting | HOSTING.md: one US-region VPS with the existing Docker Compose stack, ≈$15–17/month. The cost estimate was revised up from $6–14 after checking 2026 prices. Vercel's free plan is not allowed for commercial use. |
+| Owner checklist | OWNER-CHECKLIST.md: plain English, every suggestion marked NOT APPROVED. |
+| Other fixes | The public RV page no longer shows an unapproved "Drivers must be 25+" (the minimum age is now unset until the owner decides). The session cookie may drop `Secure` only in the local http preview, never in live mode (tested). |

@@ -45,4 +45,6 @@ Everything was recorded from the real, working site running in preview mode. Peo
 - **Email and push notifications** are not sent. Messages are recorded in Admin as "skipped".
 
 ## Verification
-This exact preview stack was built and run here, and the automated end-to-end suite passed against it: **11 passed, 1 intentional skip (a desktop-only test)**.
+This exact preview stack was rebuilt from the final code and run here. The automated end-to-end suite was then run against it: **13 passed, 2 intentional skips**.
+
+The owner MFA test cannot run against this stack. Its setup creates a special test account in the developer database, which the preview container doesn't use. That test passes against the regular server (full suite: 14 passed, 2 intentional skips; see TESTING.md).
