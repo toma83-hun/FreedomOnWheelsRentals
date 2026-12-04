@@ -1,0 +1,207 @@
+# FreedomOnWheels Rentals: final development report
+
+Prepared for the owner and for independent technical review. Date: 2026-12-04. Repository: local Git, 10+ milestone commits on `main` (no remote configured).
+
+---
+
+## 1. Executive summary
+A complete direct-booking platform has been built and tested in **private preview mode**. It includes:
+- the customer website
+- the booking engine with database-level double-booking prevention
+- the payments layer (simulated provider plus Stripe integration code)
+- digital agreements with e-signature and PDF
+- customer accounts and the owner dashboard
+- an installable PWA, SEO foundations, analytics, security controls, backups and Docker deployment
+
+**Nothing is live.** Live bookings and live payments are disabled and blocked by code-level interlocks until the owner approves. Remaining work is mostly owner input (facts, photos, prices, policies, legal review) and verification with real external services (Stripe test mode, email, real phones).
+
+## 2. Constraints honoured
+| Constraint | How |
+|-----------|-----|
+| No invented business info | Unconfirmed values are flagged drafts (pricing "preview", RV "being verified", generator claim off, policies and agreement DRAFT, driver age a labelled placeholder). Structured data omits prices until confirmed. |
+| Owner-authorised content only | No marketplace photos; original SVG artwork; photo upload requires an ownership/permission checkbox. |
+| Marketplaces as content sources only | No Outdoorsy/RVshare links, redirects or branding on customer pages (code-searched). Names appear only in admin as a "booked via" label. |
+| No insurance recommendations | Insurance requirement is free text set by the owner. |
+| No live payments or bookings | Live-key interlock + launch interlock (both automated-tested). |
+| No purchases, deployment, ads or paid services | None made. Docker built and run only inside the dev container. |
+| No changes to the trading project | Not touched; this project lives in its own directory and its own databases (`fow`, `fow_test`). |
+| No secrets in Git | `.env*` ignored, `.env.example` placeholders only; checked before commits. |
+| No fake reviews or locations, no rank promises, no mass AI content | Testimonials require confirmed permission to publish; service-area business; two draft guides only. |
+
+## 3. Architecture
+- **Stack**: Next.js 16 (App Router, React 19, TypeScript, Tailwind v4) · PostgreSQL 16 (raw parameterised SQL) · Stripe Checkout · web-push · nodemailer (SMTP) · pdf-lib · sharp · argon2.
+- **Single deployable app**: public site, customer account, owner dashboard, APIs, cron endpoints.
+- Server Actions for forms; route handlers for JSON, files, webhooks and cron.
+- **Rendering**: data-driven pages render per request (fresh prices and indexing mode); builds need no database. Docker: multi-stage, standalone output, non-root.
+- Rationale for each choice: docs/DECISIONS.md.
+
+## 4. Data model (db/migrations)
+36 tables, including:
+- users, sessions, vehicles, vehicle_owners (revenue share in basis points), rate_rules, fees, extras, taxes, promo_codes
+- bookings, **occupancy** (exclusion constraint), booking_events, payments (one-pending partial unique index), refunds, webhook_events
+- agreement_templates and agreements (snapshot + hash), documents, notifications (outbox + dedupe), push_subscriptions
+- expenses, owner_payouts, analytics_events, audit_logs, CMS tables
+
+Money is stored in cents, percentages in basis points, and dates as `YYYY-MM-DD`.
+
+## 5. Customer website
+16+ public pages:
+- home, fleet, RV detail, how it works, FAQ, about, contact, guides, blog
+- reviews (empty until genuine reviews exist), policies, terms, privacy
+- San Diego service-area page, install page
+
+Other characteristics:
+- Premium design using original artwork.
+- Live availability calendar and itemised quote.
+- Accessible: Lighthouse 100 on audited pages.
+- Responsive down to 320 px.
+
+## 6. Booking engine and pricing
+**Workflow:**
+- Request → 48 h hold → owner approves → 48 h payment window → confirmed. Auto-confirm is optional.
+- Holds expire automatically (cron + on-write cleanup).
+- **Overlaps are impossible at the DB level.** 8 concurrent requests produce exactly 1 booking (tested).
+
+**Pricing:**
+- Base and weekend rates; seasonal, event and holiday rules with priority and minimum nights.
+- Fees (flat, per night, per mile, %), extras, taxes on taxable lines only.
+- Promo codes; returning-guest and length-of-stay discounts with a no-stacking option.
+- Reservation % + balance due date, or pay-in-full near pickup.
+
+**Policy and owner tools:**
+- Tiered cancellation refund suggestions; lead-time and advance windows; turnaround days.
+- Owner manual bookings, date changes and calendar blocks.
+
+## 7. Payments
+**Provider:**
+- `PAYMENTS_MODE=simulated` (dev) or `stripe`.
+- Stripe Checkout sessions with idempotency keys; reuse of open checkouts.
+
+**Duplicate and integrity protection:**
+- One pending payment per booking and purpose (unique index).
+- Webhook signature verification and per-event dedupe.
+- Amount verification, with rollback on mismatch.
+- A late payment that conflicts with someone else's booking is flagged for refund instead of double-booking.
+
+**Owner operations:**
+- Refunds (partial or full); deposits via authorization hold (capture or release within ~7 days), charge-and-refund, or manual records (cash, check, Zelle).
+
+**Verification status:** verified with the simulated provider and synthetic Stripe events. **A Stripe test-mode run is still required.**
+
+## 8. Agreements and documents
+- Versioned templates with variables, approved by the owner.
+- Each booking gets a rendered snapshot plus a sha256 hash.
+- The signer draws a signature, types their name and gives consent; IP, user agent and timestamp are recorded.
+- PDF download for the guest and the owner.
+- On the live site, signing is blocked until a template is approved.
+- Uploads (license, insurance) are content-sniffed, stored privately and reviewed by the owner.
+- **The agreement text is a draft requiring attorney review.**
+
+## 9. Customer account
+- Registration (with optional, separate marketing consent), sign-in, password reset.
+- Trips list, booking timeline, paying the balance, cancelling, documents, agreements.
+- **Data export** (JSON) and **account deletion** (anonymisation; financial records kept).
+
+## 10. Owner dashboard
+Phone-friendly, with a bottom navigation bar on mobile. Sections:
+- **Today**, **Bookings** (approve, decline, payments, refunds, deposits, documents, notes, history), **Calendar** (per-RV month grid + fleet timeline + blocks)
+- **Fleet** (details, specs, photos with EXIF stripping, verified flag), **Pricing**
+- **Finance**: revenue, expenses, utilisation, **configurable multi-owner revenue share** (e.g. 60/40), payouts, CSV
+- **Customers**, **Inquiries**, **Website CMS**, **Agreements**, **Analytics**, **Settings**, **Audit log**
+
+## 11. PWA, notifications, offline
+- **PWA**: manifest with maskable icons, an install page, and update handling. A first-visit reload bug was found and fixed.
+- **Owner alerts**: push to every owner device, with email fallback.
+- **Customer messages**: email + push.
+- **Delivery records**: every message is stored in an outbox with dedupe keys (no duplicate alerts on webhook replays, which is tested).
+- **Offline**: public pages are cached; private pages and availability are never served from cache. An automated test asserts that offline availability is not presented as current.
+- **Not yet verified**: real email and push delivery need SMTP and VAPID keys.
+
+## 12. SEO, local SEO and AI search
+- **Indexing**: preview mode is fully `noindex`. Live mode serves robots and sitemap; the sitemap lists only pages with content.
+- **Metadata**: canonical URLs, Open Graph.
+- **Structured data**: AutoRental/LocalBusiness as a service-area business; Vehicle; Offer only after pricing is confirmed; Breadcrumb, FAQ, HowTo, Article.
+- **Local**: one honest San Diego service-area page and no doorway pages.
+- **AI search**: server-rendered factual pages, and AI-assistant referral tracking.
+- **Lighthouse (live mode, local)**: SEO 100, Performance 92–95.
+- **Plan and checklist**: docs/SEO.md and docs/CONTENT-ROADMAP.md.
+
+## 13. Analytics
+First-party and cookieless:
+- daily-rotating HMAC visitor ID; no IP stored; bots filtered
+- source classification: organic search, AI assistant, social, email, referral, UTM
+- booking funnel (view → quote → request → checkout → payment)
+- 25-month retention
+
+## 14. Security and privacy
+**Authentication:**
+- argon2id passwords; hashed session tokens in httpOnly cookies.
+- **Owner MFA**: required by default; enforced whenever enrolled; codes single-use.
+
+**Abuse controls and auditing:**
+- Postgres-backed rate limits on every sensitive endpoint.
+- Audit log of about 50 action types.
+
+**Web hardening:**
+- CSP and security headers; magic-byte upload checks; private files served `no-store`.
+- XSS-safe Markdown; CSV-injection-safe exports.
+
+**Payments and data:**
+- No card data stored; data export and deletion.
+
+**Known trade-offs:** `'unsafe-inline'` scripts (Next.js bootstrap) and no external pen test yet.
+
+Details: docs/SECURITY.md.
+
+## 15. Testing evidence (details: docs/TESTING.md)
+| Type | Result |
+|------|--------|
+| Unit (Vitest) | **27/27 pass**: pricing engine, TOTP, XSS, analytics, crypto |
+| Integration (real Postgres) | **13/13 pass**: concurrency, holds, idempotency, webhooks, interlocks |
+| End-to-end (Playwright, desktop + emulated Pixel 7) | **12/12 pass** (2 intentional desktop-only skips): full booking lifecycle, access control, offline safety, MFA |
+| Build / Docker / backup-restore / Lighthouse / lint / types | all pass |
+| **Simulated only** | Stripe (simulated provider + synthetic webhooks), phones (emulation) |
+| **Real-device / real-service** | **None yet.** Not possible in this environment: no Stripe keys, SMTP, VAPID keys or physical devices. |
+
+Testing found and fixed 8 bugs, including an **MFA bypass**, **TOTP replay** and a **cron secret not reaching jobs** (full list in TESTING.md).
+
+## 16. Deployment and operations
+- Docker Compose stack: app + PostgreSQL + Caddy (auto-HTTPS) + cron/backup container; a `tools` profile handles migrations and seeding.
+- Nightly verified `pg_dump` + file archive with 14-day rotation and an optional off-site copy. The restore script is tested.
+- Release, rollback and launch sequence: docs/DEPLOYMENT.md.
+- **Not deployed anywhere.**
+
+## 17. Costs
+Estimated **~$6–14/month** (VPS + domain; everything else on free tiers or $0). Prices must be re-checked before purchase. Stripe charges per transaction only. Details: docs/COSTS.md.
+
+## 18. Not done / limitations (honest list)
+1. Stripe **test-mode** end-to-end run (keys needed), including deposit hold, capture and release.
+2. Real **email** and **push** delivery (SMTP/VAPID needed).
+3. **Real-device** testing (iOS/Android install, push, finger signature, camera upload).
+4. **iCal/calendar sync** with marketplaces: not built; use external blocks.
+5. **SEO override editor** and **redirect manager**: tables exist, no admin UI.
+6. File storage is local disk only (an S3/R2 driver is not implemented; backups cover files).
+7. No `APP_SECRET` rotation tooling; no external penetration test.
+8. Legal texts and agreement are **drafts**; the 2012 Winnebago has no verified data and stays hidden.
+9. The full Compose stack (Caddy TLS, cron container) was not run end-to-end here; components were tested individually.
+
+## 19. Owner decisions and inputs required
+Consolidated in **docs/OWNER-INPUTS.md**: business contact details, RV fact verification and photos, all prices, fees, taxes and deposit, cancellation and rental policies, legal review, service accounts (Stripe test, SMTP, VAPID, Search Console, Google Business Profile), and the hosting purchase decision. The two explicit go-live approvals (public site; separately, live payments) remain with the owner.
+
+## 20. Guide for independent review
+**Suggested review order:**
+1. `db/migrations/0001_init.sql` (constraints).
+2. `src/lib/booking.ts` (holds, approval, interlock).
+3. `src/lib/payments.ts` (checkout, settlement, webhooks, interlock).
+4. `src/lib/pricing.ts` + `tests/unit/pricing.test.ts`.
+5. `src/lib/auth.ts` + `src/app/(auth)/actions.ts` (sessions, MFA).
+6. `public/sw.js` (caching rules).
+7. `tests/integration/booking.test.ts`, `tests/e2e/*.spec.ts`.
+
+**To run**: README quick start, then `npm test` and `npm run test:e2e`.
+
+**Questions worth challenging:**
+- Is a 7-day authorization hold acceptable for the deposit timing?
+- Should 'unsafe-inline' be removed via nonces?
+- Is per-request rendering fast enough on the chosen VPS?
+- Are the cancellation tiers and the 30% reservation payment right for this business?

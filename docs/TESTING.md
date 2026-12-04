@@ -1,0 +1,45 @@
+# Testing: what was verified, and how
+
+Three kinds of evidence are kept clearly separate:
+- **Automated**: repeatable test suites that pass in this repository.
+- **Simulated**: real code paths with a stand-in for an external service (simulated checkout instead of Stripe, emulated phones instead of real devices).
+- **Real-device**: on physical phones or real third-party services. **None has been done yet.**
+
+## Automated, all passing at handoff
+Commands: `npm test` (Vitest) · `npm run test:e2e` (Playwright, needs a running app and a seeded **dev** database).
+
+| Suite | Count | Covers |
+|-------|------:|--------|
+| Unit: `tests/unit/pricing.test.ts` | 14 | weekday/weekend split, no fake "weekend" label, reservation payment and balance, pay-in-full window, minimum nights, lead time, unpriced vehicle, season/event rules, fees/extras/tax, discount stacking rules, no negative totals, promo validation, rule priority, cancellation tiers |
+| Unit: `tests/unit/security.test.ts` | 13 | TOTP against RFC 6238 vectors and window, Markdown XSS escaping and link sanitising, no h1 from content, template-variable escaping, analytics source classification (search, AI assistant, social), visitor-hash rotation, bot and device detection, AES-GCM tamper detection, constant-time compare |
+| Integration (real PostgreSQL, `fow_test`) | 13 | DB exclusion constraint; **8 simultaneous requests → exactly 1 succeeds**; overlap vs. same-day turnover; expired holds release; decline/cancel frees dates; customer can't cancel others' bookings; checkout reuse (no duplicate payments); checkout refused for another customer; settlement idempotent + amount verification + booking confirmation + no duplicate owner alerts; **Stripe webhook event processed once**, tampered amount rolled back; one-pending-payment unique index; live-payment interlock; **launch interlock** |
+| E2E (Chromium; desktop + emulated Pixel 7) | 14 defined, 12 run (2 desktop-only skips) | anonymous/customer access control; preview noindex; **full flow: request → availability hold → other customer gets 404 → owner approves → simulated payment → booking confirmed → fake image rejected → real upload → drawn e-signature → PDF → private file access control (401 / no-store) → partial refund**; public pages without console errors; **offline: cached public page opens, availability is NOT shown from cache, private routes never cached**; **owner MFA: enrol, password-only blocked, wrong code rejected, valid code accepted, replayed code rejected** |
+
+The integration tests refuse to run unless the database name ends in `_test`.
+
+## Other checks performed (manual or one-off, automated tools)
+- `next build` succeeds **with no env file and no database** (verified by removing `.env.local`).
+- **Docker**: production image built and run. The full E2E suite passed against the container (argon2, sharp, pdf-lib, private storage as a non-root user).
+- **Backup/restore**: `scripts/backup.sh` → `scripts/restore.sh` into an empty database; row counts identical, files restored.
+- **Lighthouse** (mobile emulation, local server): Performance 92–95, Accessibility 100 (after fixing 4 issues it found), Best Practices 100, SEO 100 in live mode.
+- Live-mode robots.txt, sitemap and structured data inspected. Confirmed no `Offer` price while pricing is unconfirmed.
+- Screenshots: desktop 1440 px and iPhone 13 / iPhone SE emulation (`docs/screenshots/`). These led to the mobile header fix.
+- Lint (`eslint`) and type-check (`tsc`) clean.
+
+## Simulated, not yet verified with the real service
+| Area | Status |
+|------|--------|
+| Stripe Checkout | Code complete (sessions, idempotency, webhooks incl. signature check, refunds, manual-capture deposit holds). Exercised **only via the simulated checkout and synthetic webhook events**. **Needs a run with Stripe test keys**, including deposit hold, capture and release, and real webhook delivery. |
+| Email | Without SMTP, messages are recorded in the outbox as "skipped". **Real delivery is untested.** |
+| Push notifications | Subscription and sending code present; **no VAPID keys were configured**, so no push has actually been delivered. |
+| Phones / PWA install | Only **emulated** (Playwright device profiles). Install prompts, iOS "Add to Home Screen", push on iOS/Android, camera upload and signature drawing with a finger are **not verified on real devices**. |
+
+## Bugs found by testing and fixed
+1. **Owner MFA bypass** when MFA enrolment was optional (`REQUIRE_ADMIN_MFA=no`): an enrolled owner could reach the dashboard with a password only. Now enforced whenever enrolled.
+2. TOTP codes could be **replayed** within their validity window. Now single-use.
+3. Service worker **reloaded the page on first visit** (interrupted navigation).
+4. Public pages had stopped being cached for offline use after switching to per-request rendering.
+5. Build required a database (eager pool) and baked `SITE_MODE` into robots.txt at build time.
+6. Cron container would have run jobs **without `CRON_SECRET`** (busybox crond drops env vars).
+7. Mobile header overlap on narrow phones; 4 accessibility issues (contrast, ARIA role, heading order).
+8. Unconfirmed draft price published in structured data; quote showed a meaningless "Weekend nights" line; times displayed in server UTC instead of Pacific.

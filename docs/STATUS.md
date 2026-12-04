@@ -1,0 +1,83 @@
+# Project status
+
+**Mode: private preview.** Not deployed. Live bookings and live payments are **disabled** and blocked by two software interlocks. All data is test data.
+
+Legend: ✅ built and verified by automated tests · 🟢 built, verified manually or by one-off checks · 🟡 built, but depends on an external service not yet connected · ⬜ not built
+
+## Customer website
+| Feature | State |
+|---------|-------|
+| Home, Our RVs, RV detail (specs, amenities, gallery, policies), How it works, FAQ, About, Contact, Guides, Blog, Reviews, Policies, Terms, Privacy, San Diego landing page, Install page | ✅ render without errors (E2E) |
+| Original illustrated artwork and placeholders (no unauthorised photos) | 🟢 |
+| Live availability calendar and itemised quote in the booking widget | ✅ |
+| "Preview pricing" / "being verified" notices while data is unconfirmed | 🟢 |
+| Contact/inquiry form → owner alert and Admin → Inquiries | 🟢 |
+| Accessibility (Lighthouse 100 on audited pages) and responsive layout down to 320 px | 🟢 |
+| No marketplace links, redirects or branding on customer pages | 🟢 (code search) |
+
+## Booking engine
+| Feature | State |
+|---------|-------|
+| Request → owner approval → payment window workflow (auto-confirm optional) | ✅ |
+| Holds with expiry (request hold 48 h, payment window 48 h, configurable) | ✅ |
+| **Database-level double-booking prevention** (exclusion constraint, concurrency-tested) | ✅ |
+| Seasonal, event and holiday rates with priorities and minimum nights; weekend rates | ✅ |
+| Fees (flat / per night / per mile / %), extras, taxes, promo codes, returning-guest and length-of-stay discounts, stacking rule | ✅ |
+| Reservation payment % + balance due date; pay-in-full near pickup | ✅ |
+| Tiered cancellation refund calculation (suggested; the owner issues the refund) | ✅ (unit) |
+| Turnaround days between rentals, min lead time, max advance window | ✅ |
+| Owner manual bookings, date changes, calendar blocks (blocked / maintenance / external) | 🟢 |
+| **Launch interlock**: live site refuses requests until pricing, policies, agreement and RV are approved | ✅ |
+| Automatic calendar sync (iCal) with marketplaces | ⬜ (record marketplace bookings as "external" blocks or manual bookings) |
+
+## Payments
+| Feature | State |
+|---------|-------|
+| Simulated checkout (dev) through the same settlement code | ✅ |
+| Stripe Checkout, webhooks (signature verified), idempotency, duplicate prevention, amount verification | ✅ logic and webhook dedupe tested with synthetic events · 🟡 **not yet run against Stripe test mode** |
+| Refunds (full or partial), deposit authorization hold → capture / release (~7-day limit), charge-and-refund deposit, manual cash/check/Zelle records | 🟢 refunds verified (simulated) · 🟡 holds need Stripe test run |
+| Live-key interlock (`ALLOW_LIVE_PAYMENTS=yes` + `SITE_MODE=live`) | ✅ |
+
+## Agreements and documents
+| Feature | State |
+|---------|-------|
+| Versioned, editable templates with variables; draft → approve | 🟢 |
+| Per-booking agreement snapshot + sha256; drawn e-signature, consent, IP, user agent, timestamp | ✅ |
+| PDF generation and download (customer and owner) | ✅ |
+| Driver's license / insurance uploads with magic-byte checks; owner approve/reject | ✅ upload + access control · 🟢 review |
+| Signing blocked on the live site until a template is approved | 🟢 |
+| Legal text | ⚠ **DRAFT**: needs owner and attorney review |
+
+## Customer account
+Register, sign in, password reset, profile, trips, booking detail and timeline, pay balance, cancel, documents, agreements, **data export (JSON)**, **account deletion (anonymisation)**: ✅ core flows · 🟢 export/delete.
+
+## Owner dashboard (mobile-friendly, bottom nav on phones)
+| Area | State |
+|------|-------|
+| Today (requests, balances, upcoming, launch checklist) | 🟢 |
+| Bookings list/detail, approve/decline, payments, refunds, deposits, documents, notes, history | ✅ approve/refund · 🟢 rest |
+| Calendar: per-RV month grid + fleet timeline; blocks | 🟢 |
+| Fleet: details, specs, amenities, rules, SEO fields, photo upload (sharp, EXIF stripped, permission checkbox), verified flag | 🟢 |
+| Pricing: rates, rules, fees, extras, taxes, promos, confirm switch | 🟢 |
+| Finance: revenue, refunds, expenses, utilisation, **multi-owner revenue share (configurable %, e.g. 60/40, not hardcoded)**, payouts, CSV export | 🟢 |
+| Customers, Inquiries, Website CMS (blocks, FAQ, guides/blog, testimonials with permission gate), Agreements, Analytics (sources incl. AI assistants, funnel), Settings, Audit log | 🟢 |
+| SEO override editor, redirect manager | ⬜ (tables exist, no UI) |
+
+## Platform
+| Feature | State |
+|---------|-------|
+| Installable PWA (manifest, icons, maskable), customer and owner modes, update handling | 🟢 · real-device install ⬜ untested |
+| Offline: safe cached public pages, **never cached availability or private pages** | ✅ |
+| Owner alerts: push → email fallback; customer email + push; outbox with dedupe | 🟢 logic · 🟡 email/push delivery needs SMTP/VAPID |
+| Scheduled jobs (expiry, reminders, weekly report, cleanup) | 🟢 endpoints · cron container env fixed and quoting tested |
+| Cookieless analytics with AI-assistant source detection | ✅ classification (unit) · 🟢 dashboard |
+| Security: argon2id, sessions, **owner MFA (enforced when enrolled, single-use codes)**, rate limits, audit log, CSP/headers | ✅ |
+| Backups + restore scripts | 🟢 round-trip tested |
+| Docker image + Compose (app, Postgres, Caddy HTTPS, cron/backup) | 🟢 image built and E2E-tested; full compose stack not run here (no public host) |
+| Future AI features | Ready by design: clean JSON data model, analytics events, CMS. No AI features built (none requested as functional). |
+
+## Next steps (in order)
+1. Owner completes **docs/OWNER-INPUTS.md** (facts, photos, pricing, policies, legal review).
+2. Stripe **test-mode** run on a staging server (payments, deposit hold/capture/release, webhooks).
+3. SMTP + VAPID configured; real-device tests on iPhone and Android (install, push, signature, uploads).
+4. Owner approval → `SITE_MODE=live`; later, separately, live payments.
