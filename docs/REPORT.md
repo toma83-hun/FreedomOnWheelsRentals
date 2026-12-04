@@ -1,6 +1,6 @@
 # FreedomOnWheels Rentals: final development report
 
-Prepared for the owner and for independent technical review. Date: 2026-12-04. Repository: local Git, 10+ milestone commits on `main` (no remote configured).
+Prepared for the owner and for independent technical review. Date: 2026-12-04. Repository: local Git on `main`, not yet on GitHub (no authorised access in this session; see GITHUB-SETUP.md). A Git bundle and a source zip with full history are delivered separately.
 
 ---
 
@@ -157,8 +157,8 @@ Details: docs/SECURITY.md.
 | Type | Result |
 |------|--------|
 | Unit (Vitest) | **27/27 pass**: pricing engine, TOTP, XSS, analytics, crypto |
-| Integration (real Postgres) | **13/13 pass**: concurrency, holds, idempotency, webhooks, interlocks |
-| End-to-end (Playwright, desktop + emulated Pixel 7) | **12/12 pass** (2 intentional desktop-only skips): full booking lifecycle, access control, offline safety, MFA |
+| Integration (real Postgres) | **14/14 pass**: concurrency, holds, idempotency, webhooks, interlocks, cookie security |
+| End-to-end (Playwright, desktop + emulated Pixel 7) | **14/14 pass** (2 intentional desktop-only skips): full booking lifecycle, access control, offline safety, MFA, funnel analytics |
 | Build / Docker / backup-restore / Lighthouse / lint / types | all pass |
 | **Simulated only** | Stripe (simulated provider + synthetic webhooks), phones (emulation) |
 | **Real-device / real-service** | **None yet.** Not possible in this environment: no Stripe keys, SMTP, VAPID keys or physical devices. |
@@ -178,8 +178,8 @@ Estimated **~$6–14/month** (VPS + domain; everything else on free tiers or $0)
 1. Stripe **test-mode** end-to-end run (keys needed), including deposit hold, capture and release.
 2. Real **email** and **push** delivery (SMTP/VAPID needed).
 3. **Real-device** testing (iOS/Android install, push, finger signature, camera upload).
-4. **iCal/calendar sync** with marketplaces: not built; use external blocks.
-5. **SEO override editor** and **redirect manager**: tables exist, no admin UI.
+4. *(Out of scope by owner decision, not a gap)*: calendar sync with marketplaces. The owner manages calendars manually using "external" blocks. Insurance is handled by the owner. Paid advertising is prohibited.
+5. **SEO override editor** and **redirect manager**: tables exist, no admin UI. Prioritised plan: ORGANIC-MARKETING.md.
 6. File storage is local disk only (an S3/R2 driver is not implemented; backups cover files).
 7. No `APP_SECRET` rotation tooling; no external penetration test.
 8. Legal texts and agreement are **drafts**; the 2012 Winnebago has no verified data and stays hidden.

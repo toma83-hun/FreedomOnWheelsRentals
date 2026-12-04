@@ -52,8 +52,9 @@ export async function funnel(p: Period) {
   const paid = get("payment_completed")?.events ?? 0;
   const confirmed = (await one<{ n: number }>(`SELECT count(*)::int n FROM bookings WHERE source='direct' AND confirmed_at >= $1 AND confirmed_at < $2`, [p.from, p.to]))?.n ?? 0;
   const returning = (await one<{ n: number }>(`SELECT count(DISTINCT customer_id)::int n FROM bookings b WHERE created_at >= $1 AND created_at < $2 AND EXISTS (SELECT 1 FROM bookings o WHERE o.customer_id=b.customer_id AND o.status='completed' AND o.created_at < b.created_at)`, [p.from, p.to]))?.n ?? 0;
-  const abandoned = Math.max(0, (get("quote_started")?.visitors ?? 0) - requests);
-  return { visitors, organic: sources.find((s) => s.source === "organic_search")?.visitors ?? 0, sources, pages, rvViews, requests, checkouts, paid, confirmed, returning, abandoned,
+  const quotes = get("quote_started")?.visitors ?? 0;
+  const abandoned = Math.max(0, quotes - requests);
+  return { visitors, quotes, organic: sources.find((s) => s.source === "organic_search")?.visitors ?? 0, sources, pages, rvViews, requests, checkouts, paid, confirmed, returning, abandoned,
     conversionPct: visitors ? Math.round((confirmed / visitors) * 1000) / 10 : 0 };
 }
 

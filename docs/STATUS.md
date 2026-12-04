@@ -4,6 +4,12 @@
 
 Legend: ✅ built and verified by automated tests · 🟢 built, verified manually or by one-off checks · 🟡 built, but depends on an external service not yet connected · ⬜ not built
 
+## Scope decisions (owner, Assignment #002)
+These items are **out of scope by decision**. They are not unfinished work.
+- **Marketplace calendar sync** (Outdoorsy, RVshare): the owner manages calendars manually.
+- **Commercial insurance**: handled independently by the owner. The platform only shows the owner's own insurance wording and accepts document uploads; it never recommends, sells or arranges insurance.
+- **Paid advertising**: prohibited. All marketing is organic (see ORGANIC-MARKETING.md).
+
 ## Customer website
 | Feature | State |
 |---------|-------|
@@ -28,7 +34,7 @@ Legend: ✅ built and verified by automated tests · 🟢 built, verified manual
 | Turnaround days between rentals, min lead time, max advance window | ✅ |
 | Owner manual bookings, date changes, calendar blocks (blocked / maintenance / external) | 🟢 |
 | **Launch interlock**: live site refuses requests until pricing, policies, agreement and RV are approved | ✅ |
-| Automatic calendar sync (iCal) with marketplaces | ⬜ (record marketplace bookings as "external" blocks or manual bookings) |
+| Automatic calendar sync with Outdoorsy / RVshare | **Out of scope by owner decision** (not incomplete). The owner keeps calendars in step manually: record marketplace bookings here as "external" blocks or manual bookings. |
 
 ## Payments
 | Feature | State |
@@ -61,7 +67,7 @@ Register, sign in, password reset, profile, trips, booking detail and timeline, 
 | Pricing: rates, rules, fees, extras, taxes, promos, confirm switch | 🟢 |
 | Finance: revenue, refunds, expenses, utilisation, **multi-owner revenue share (configurable %, e.g. 60/40, not hardcoded)**, payouts, CSV export | 🟢 |
 | Customers, Inquiries, Website CMS (blocks, FAQ, guides/blog, testimonials with permission gate), Agreements, Analytics (sources incl. AI assistants, funnel), Settings, Audit log | 🟢 |
-| SEO override editor, redirect manager | ⬜ (tables exist, no UI) |
+| SEO override editor, redirect manager | ⬜ (tables exist, no UI; plan in ORGANIC-MARKETING.md) |
 
 ## Platform
 | Feature | State |

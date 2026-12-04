@@ -18,7 +18,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const period = periodFor(key);
   const [f, u] = await Promise.all([funnel(period), utilization(period)]);
   const maxSrc = Math.max(0, ...f.sources.map((s) => s.visitors));
-  const steps = [["Visitors", f.visitors], ["Viewed an RV", f.rvViews.reduce((s, r) => s + r.views, 0)], ["Sent a request", f.requests], ["Started checkout", f.checkouts], ["Paid", f.paid]] as const;
+  const steps = [["Visitors", f.visitors], ["Viewed an RV", f.rvViews.reduce((s, r) => s + r.views, 0)], ["Got a price quote", f.quotes], ["Sent a request", f.requests], ["Started checkout", f.checkouts], ["Paid", f.paid]] as const;
   return (
     <AdminPage title="Analytics" subtitle="Privacy-friendly, cookieless first-party analytics. Visitors are counted per day without tracking individuals.">
       <div className="mb-4 flex gap-2 overflow-x-auto">{P.map(([k, l]) => <Link key={k} href={`/admin/analytics?period=${k}`} className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ${k === key ? "bg-forest-800 text-white" : "bg-white ring-1 ring-sand-200"}`}>{l}</Link>)}</div>

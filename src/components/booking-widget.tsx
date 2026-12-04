@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 type QuoteLine = { code: string; label: string; detail?: string; kind: string; amountCents: number };
@@ -30,6 +30,16 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   const [promo, setPromo] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
+  const trackedRange = useRef<string | null>(null);
+
+  // First-party, cookieless funnel event: once per quoted date range (not on every extras/promo change).
+  function beacon(name: "quote_started" | "request_started") {
+    try {
+      const body = JSON.stringify({ name, path: window.location.pathname });
+      if (navigator.sendBeacon) navigator.sendBeacon("/api/analytics", new Blob([body], { type: "application/json" }));
+      else fetch("/api/analytics", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+    } catch { /* analytics must never break booking */ }
+  }
 
   const loadAvailability = useCallback(async () => {
     if (!navigator.onLine) { setAvailError("You're offline. Availability can't be confirmed until you reconnect."); return; }
@@ -66,7 +76,11 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
     fetch("/api/quote", {
       method: "POST", headers: { "content-type": "application/json" }, signal: ctrl.signal,
       body: JSON.stringify({ vehicle: slug, start, end, pets, extras: Object.entries(selExtras).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty })), promoCode: promo || null }),
-    }).then((r) => r.json()).then((d) => setQuote(d.quote ?? null)).catch(() => {}).finally(() => setLoading(false));
+    }).then((r) => r.json()).then((d) => {
+      setQuote(d.quote ?? null);
+      const range = `${start}|${end}`;
+      if (d.quote && trackedRange.current !== range) { trackedRange.current = range; beacon("quote_started"); }
+    }).catch(() => {}).finally(() => setLoading(false));
     return () => ctrl.abort();
   }, [start, end, pets, selExtras, promo, slug]);
 
@@ -179,7 +193,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
           </dl>
           {!pricingConfirmed && <p className="mt-3 text-xs text-amber-800">Preview pricing — rates are being finalized and may change before launch.</p>}
           {quote.ok ? (
-            <Link href={`/book/${slug}?${params.toString()}`} className="btn btn-primary mt-4 w-full">Request to book</Link>
+            <Link href={`/book/${slug}?${params.toString()}`} onClick={() => beacon("request_started")} className="btn btn-primary mt-4 w-full">Request to book</Link>
           ) : null}
           <p className="mt-2 text-center text-xs text-muted">You won't be charged until we approve your request.</p>
         </div>

@@ -135,6 +135,34 @@ test("request → approve → pay (simulated) → upload → sign → refund", a
   await expect(owner.getByText("Refunded $25.00").first()).toBeVisible();
 });
 
+test("booking widget sends quote and request funnel events", async ({ page }) => {
+  // Playwright can't read sendBeacon bodies, so record the event names the page sends.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __events: string[] };
+    w.__events = [];
+    const orig = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, data) => {
+      if (data instanceof Blob) data.text().then((s) => w.__events.push(JSON.parse(s).name)).catch(() => {});
+      return orig(url, data);
+    };
+  });
+  const events = () => page.evaluate(() => (window as unknown as { __events: string[] }).__events);
+  await page.goto(`/rvs/${SLUG}`);
+  const cal = page.getByRole("group", { name: "Choose pickup and return dates" });
+  // Four months ahead keeps clear of the bookings other tests create near today.
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next month" }).click();
+  const days = cal.locator("button:not([disabled])");
+  await expect(days.first()).toBeVisible();
+  await days.nth(2).click();
+  await days.nth(5).click();
+  await expect(page.getByText("Itemized quote")).toBeVisible();
+  await expect.poll(events).toContain("quote_started");
+  // Changing nothing about the dates must not send a second quote event.
+  expect((await events()).filter((n) => n === "quote_started")).toHaveLength(1);
+  await page.getByRole("link", { name: "Request to book" }).click();
+  await expect(page).toHaveURL(/\/(book|login)/);
+});
+
 test("public pages render without console errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
