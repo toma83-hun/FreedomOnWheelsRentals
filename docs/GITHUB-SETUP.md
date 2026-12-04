@@ -25,7 +25,7 @@ git push -u origin --all && git push origin --tags
 | `FreedomOnWheelsRentals-source-YYYYMMDD.zip` | The project folder, including the hidden `.git` history | Unzip |
 | `SHA256SUMS.txt` | Fingerprints to confirm the files arrived intact | `shasum -a 256 -c SHA256SUMS.txt` |
 
-These backups were tested: a fresh copy restored from the bundle installed cleanly and passed all 40 automated unit and integration tests.
+These backups were tested: a fresh copy restored from the bundle installed cleanly and passed all 41 automated unit and integration tests and the type check.
 
 ## What is NOT in the repository (by design)
 - Secret settings (`.env.local`, `.env.production`). Only `.env.example` with placeholders is included.
