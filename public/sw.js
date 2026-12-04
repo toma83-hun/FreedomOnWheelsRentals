@@ -5,7 +5,7 @@
  *  - Availability (/api/availability) is network-only so stale availability is never shown as current.
  *  - Navigations are network-first; the cache is only used when offline, and an offline page is shown otherwise.
  */
-const VERSION = "fow-v1";
+const VERSION = "fow-v3";
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/icon.svg"];
@@ -28,7 +28,11 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (PRIVATE.test(url.pathname)) return; // straight to network, never cached
+  if (PRIVATE.test(url.pathname)) {
+    // Network only, never cached. If a private page is opened offline, show the generic offline page.
+    if (req.mode === "navigate") e.respondWith(fetch(req).catch(async () => (await caches.match("/offline.html")) || Response.error()));
+    return;
+  }
 
   // Immutable build assets & public media: cache-first
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/media/") || url.pathname.startsWith("/brand/")) {
@@ -47,7 +51,10 @@ self.addEventListener("fetch", (e) => {
     e.respondWith((async () => {
       try {
         const res = await fetch(req);
-        if (res.ok && PUBLIC_PAGES.test(url.pathname) && !res.headers.get("cache-control")?.includes("private")) {
+        // PUBLIC_PAGES is an explicit allowlist of pages that never contain user-specific data
+        // (they render per request for fresh prices/content, so Next marks them "private, no-store";
+        // that header is about shared caches, not this device's offline copy).
+        if (res.ok && !res.redirected && PUBLIC_PAGES.test(url.pathname)) {
           const c = await caches.open(PAGES);
           c.put(req, res.clone());
         }
