@@ -102,6 +102,26 @@ async function logEvent(c: Db, bookingId: string, type: string, message: string 
   await q("INSERT INTO booking_events(booking_id, type, message, actor_id) VALUES ($1,$2,$3,$4)", [bookingId, type, message, actorId], c);
 }
 
+// ---------------- Launch interlock ----------------
+/**
+ * What still blocks real reservations. On the LIVE site, booking requests are refused until the owner has
+ * confirmed pricing, approved the policies and an agreement template, and verified the RV's details.
+ * In preview mode the list is informational only (test bookings stay possible).
+ */
+export async function bookingBlockers(vehicle: Pick<Vehicle, "data_verified">, db: Db = pool): Promise<string[]> {
+  const s = await getSettings();
+  const out: string[] = [];
+  if (!s.site.pricingConfirmed) out.push("pricing not confirmed");
+  if (!s.booking.policiesApproved) out.push("policies not approved");
+  if (!vehicle.data_verified) out.push("RV details not verified");
+  const t = await one<{ n: number }>("SELECT count(*)::int n FROM agreement_templates WHERE status='approved'", [], db);
+  if (!t?.n) out.push("no approved rental agreement");
+  return out;
+}
+export async function liveBookingBlockers(vehicle: Pick<Vehicle, "data_verified">, db: Db = pool): Promise<string[]> {
+  return process.env.SITE_MODE === "live" ? bookingBlockers(vehicle, db) : [];
+}
+
 // ---------------- Requests ----------------
 export type RequestInput = {
   vehicleId: string;
@@ -124,6 +144,7 @@ export async function createBookingRequest(input: RequestInput): Promise<Booking
     return await tx(async (c) => {
       const vehicle = await getVehicle(input.vehicleId, c);
       if (!vehicle || !vehicle.is_active) throw new BookingError("This RV is not currently available for booking.");
+      if ((await liveBookingBlockers(vehicle, c)).length) throw new BookingError("Online booking for this RV opens soon. Please contact us about your dates.");
       const quote = await buildQuote(vehicle, {
         start: input.start, end: input.end, pets: input.pets, delivery: input.delivery, deliveryMiles: input.deliveryMiles,
         extras: input.extras, promoCode: input.promoCode,

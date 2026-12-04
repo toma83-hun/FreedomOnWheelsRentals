@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { buildQuote, getVehicleBySlug } from "@/lib/booking";
+import { buildQuote, getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
 import { getSettings } from "@/lib/settings";
 import { prettyDate } from "@/lib/dates";
 import { usd } from "@/lib/money";
@@ -22,6 +22,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
   if (!v || !v.is_active) notFound();
   const s = await getSettings();
   const extras = parseExtras(sp.extras);
+  const blocked = (await liveBookingBlockers(v)).length > 0;
   const quote = await buildQuote(v, { start: sp.start ?? "", end: sp.end ?? "", pets: sp.pets === "1", extras, promoCode: sp.promo || null }, user.id);
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -29,7 +30,9 @@ export default async function Book({ params, searchParams }: { params: Promise<{
       <h1 className="mt-4 text-4xl font-semibold text-forest-900">Request to book</h1>
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div>
-          {!quote.ok ? (
+          {blocked ? (
+            <div className="card p-6"><p className="font-semibold text-forest-900">Online booking for this RV opens soon.</p><p className="mt-2 text-sm text-muted">We're finalizing pricing and policies. Send us your dates and we'll get back to you.</p><Link className="btn btn-primary mt-4" href="/contact">Contact us</Link></div>
+          ) : !quote.ok ? (
             <div className="card p-6"><p className="font-semibold text-red-800">We can't create a request for these dates:</p><ul className="mt-2 list-disc pl-5 text-sm text-red-800">{quote.errors.map((e) => <li key={e}>{e}</li>)}</ul><Link className="btn btn-ghost mt-4" href={`/rvs/${slug}#book`}>Choose different dates</Link></div>
           ) : (
             <RequestForm vehicleId={v.id} start={quote.start} end={quote.end} pets={sp.pets === "1"} extras={extras} promo={sp.promo ?? ""} user={{ name: user.name, phone: user.phone ?? "" }}

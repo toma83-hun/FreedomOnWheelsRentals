@@ -173,3 +173,19 @@ describe("live-payment interlock", () => {
     expect(() => assertPaymentsAllowed()).toThrow(/Simulated payments are disabled/);
   });
 });
+
+describe("launch interlock", () => {
+  const saved = process.env.SITE_MODE;
+  afterAll(() => { process.env.SITE_MODE = saved; });
+  it("refuses real booking requests on the live site until the owner has approved pricing, policies, agreement and RV details", async () => {
+    process.env.SITE_MODE = "live";
+    await expect(req(guestA, d(250), d(254))).rejects.toThrow(/opens soon/);
+    await q("INSERT INTO settings(key, value) VALUES ('site', '{\"pricingConfirmed\": true}'), ('booking', '{\"policiesApproved\": true}') ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value");
+    await q("UPDATE vehicles SET data_verified = true WHERE id=$1", [vehicleId]);
+    await expect(req(guestA, d(250), d(254))).rejects.toThrow(/opens soon/); // still no approved agreement
+    await q("INSERT INTO agreement_templates(name, version, body, status) VALUES ('T', 1, 'x', 'approved')");
+    await expect(req(guestA, d(250), d(254))).resolves.toBeTruthy();
+    process.env.SITE_MODE = "preview";
+    await q("DELETE FROM agreement_templates; DELETE FROM settings; UPDATE vehicles SET data_verified=false");
+  });
+});
