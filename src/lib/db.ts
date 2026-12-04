@@ -11,7 +11,21 @@ function makePool() {
   return new Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 10) });
 }
 
-export const pool: Pool = globalThis.__fowPool ?? (globalThis.__fowPool = makePool());
+function realPool(): Pool {
+  return globalThis.__fowPool ?? (globalThis.__fowPool = makePool());
+}
+
+/**
+ * Lazily-connected pool: nothing touches DATABASE_URL until the first query, so `next build`
+ * (and importing this module) works without a database or secrets.
+ */
+export const pool: Pool = new Proxy({} as Pool, {
+  get(_t, prop) {
+    const p = realPool();
+    const v = Reflect.get(p, prop, p);
+    return typeof v === "function" ? v.bind(p) : v;
+  },
+});
 
 // Return DATE columns as 'YYYY-MM-DD' strings (no timezone shifting).
 import pg from "pg";

@@ -1,0 +1,60 @@
+# Production-style stack for a single small VPS (1 vCPU / 1–2 GB RAM is enough).
+#   cp .env.example .env.production   # fill in values
+#   docker compose up -d --build
+#   docker compose run --rm tools npm run db:migrate
+#   docker compose run --rm -e SEED_ADMIN_EMAIL=... -e SEED_ADMIN_PASSWORD=... tools npm run db:seed
+# See docs/DEPLOYMENT.md. Nothing here is deployed automatically.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fow
+      POSTGRES_USER: fow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U fow -d fow"], interval: 10s, retries: 5 }
+
+  app:
+    build: { context: ., target: runner }
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgresql://fow:${POSTGRES_PASSWORD}@db:5432/fow
+      STORAGE_DIR: /data/storage
+    volumes: [storage:/data/storage]
+    depends_on: { db: { condition: service_healthy } }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { SITE_DOMAIN: "${SITE_DOMAIN:-localhost}" }
+    volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
+    depends_on: [app]
+
+  # Scheduled jobs (hold expiry, reminders, weekly report, cleanup) + nightly backups.
+  cron:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      PGHOST: db
+      PGUSER: fow
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: fow
+      APP_INTERNAL_URL: http://app:3000
+      BACKUP_DIR: /backups
+      STORAGE_DIR: /data/storage
+    volumes: [./deploy/crontab:/etc/crontabs/root:ro, ./deploy/cron-start.sh:/deploy/cron-start.sh:ro, ./scripts:/scripts:ro, storage:/data/storage:ro, ./backups:/backups]
+    command: ["sh", "/deploy/cron-start.sh"]
+    depends_on: [app]
+
+  tools:
+    build: { context: ., target: tools }
+    profiles: ["tools"]
+    env_file: .env.production
+    environment: { DATABASE_URL: "postgresql://fow:${POSTGRES_PASSWORD}@db:5432/fow", ENV_FILE: /dev/null }
+    depends_on: { db: { condition: service_healthy } }
+
+volumes: { pgdata: {}, storage: {}, caddy_data: {}, caddy_config: {} }

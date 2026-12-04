@@ -18,13 +18,20 @@ async function main() {
   const one = async <T>(sql: string, p: unknown[] = []) => ((await c.query(sql, p)).rows[0] ?? null) as T | null;
 
   // ---------- Accounts (TEST DATA) ----------
+  const production = process.env.NODE_ENV === "production" || process.env.SITE_MODE === "live";
+  if (production && (!process.env.SEED_ADMIN_EMAIL || !process.env.SEED_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD.length < 14)) {
+    throw new Error("In production set SEED_ADMIN_EMAIL and a strong SEED_ADMIN_PASSWORD (14+ chars). Test defaults are refused.");
+  }
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "owner@example.test";
   const adminPw = process.env.SEED_ADMIN_PASSWORD ?? "Preview-Owner-2026!";
   const pwHash = await hash(adminPw, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   let admin = await one<{ id: string }>("SELECT id FROM users WHERE lower(email)=lower($1)", [adminEmail]);
   if (!admin) admin = await one("INSERT INTO users(email, name, role, password_hash) VALUES ($1,'Owner (test account)','admin',$2) RETURNING id", [adminEmail, pwHash]);
+  // TEST customer account: development/preview only, never in production.
+  if (!production) {
   const custPw = await hash("Preview-Guest-2026!", { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   await c.query("INSERT INTO users(email, name, phone, role, password_hash) VALUES ('guest@example.test','Test Guest','(555) 010-0000','customer',$1) ON CONFLICT DO NOTHING", [custPw]);
+  }
 
   // ---------- Business as vehicle owner (100% share; third-party owners can be added later, e.g. 60/40) ----------
   let biz = await one<{ id: string }>("SELECT id FROM vehicle_owners WHERE is_business");
@@ -108,8 +115,8 @@ A king-size bed, one full and one half bathroom, a washer and dryer, two slide-o
   }
 
   console.log("\nSeed complete.");
-  console.log(`  Admin (TEST): ${adminEmail} / ${adminPw}`);
-  console.log("  Customer (TEST): guest@example.test / Preview-Guest-2026!");
+  console.log(`  Admin: ${adminEmail}${production ? "" : ` / ${adminPw} (TEST)`}`);
+  if (!production) console.log("  Customer (TEST): guest@example.test / Preview-Guest-2026!");
   console.log(`  Fortis id: ${fortisId}`);
   await c.end();
 }
