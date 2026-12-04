@@ -45,4 +45,4 @@ Everything was recorded from the real, working site running in preview mode. Peo
 - **Email and push notifications** are not sent. Messages are recorded in Admin as "skipped".
 
 ## Verification
-This exact preview stack was built and run here, and the automated end-to-end suite passed against it: **11 passed, 2 intentional desktop-only skips**.
+This exact preview stack was built and run here, and the automated end-to-end suite passed against it: **11 passed, 1 intentional skip (a desktop-only test)**.
