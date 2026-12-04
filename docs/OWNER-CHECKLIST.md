@@ -90,7 +90,7 @@ You don't need these until you decide to go ahead. Never send passwords or secre
 
 ## 9. Decisions that cost money (we have bought nothing)
 ☐ **Website address (domain name):** which name do you want? About $10–20 per year. We have not checked which names are available.
-☐ **Hosting:** we recommend a small rented server for **about $15–17 a month** (see HOSTING.md). This must **not** be the trading project's server.
+☐ **Hosting:** we recommend the smallest rented server, 1 GB of memory, for **about $6 a month** (about $7 with the provider's weekly backups). It was measured to handle the site comfortably (see HOSTING.md). This must **not** be the trading project's server.
 ☐ **Who looks after the server?** About 30–60 minutes a month: checking that backups ran and applying updates. If nobody can, a managed service costs a bit more.
 
 ## 10. Choices about search engines and AI

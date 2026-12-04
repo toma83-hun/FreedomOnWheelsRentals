@@ -2,8 +2,7 @@
 import { adminAction, str, int, cents, bool, AdminInputError, revalidatePublic } from "../_lib";
 import { one, q } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { savePublicImage } from "@/lib/media";
-import { deleteFile } from "@/lib/storage";
+import { deletePublicImageFiles, savePublicImage } from "@/lib/media";
 import { redirect } from "next/navigation";
 
 const back = (fd: FormData) => `/admin/fleet/${str(fd, "id")}`;
@@ -72,7 +71,9 @@ export const updatePhoto = adminAction(async (admin, fd) => {
   const pid = str(fd, "photoId");
   if (str(fd, "op") === "delete") {
     const r = await one<{ storage_key: string; media_id: string }>("DELETE FROM vehicle_photos p USING media m WHERE p.id=$1 AND m.id=p.media_id RETURNING m.storage_key, p.media_id", [pid]);
-    if (r) { await q("DELETE FROM media WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM posts WHERE cover_media_id=$1)", [r.media_id]); await deleteFile(r.storage_key); }
+    // Keep the file if the same image is still used elsewhere (e.g. as a blog cover).
+    const gone = r ? await one<{ id: string }>("DELETE FROM media WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM posts WHERE cover_media_id=$1) AND NOT EXISTS (SELECT 1 FROM vehicle_photos WHERE media_id=$1) RETURNING id", [r.media_id]) : null;
+    if (r && gone) await deletePublicImageFiles(r.storage_key);
     revalidatePublic();
     return "Photo deleted";
   }

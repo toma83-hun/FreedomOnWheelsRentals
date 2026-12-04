@@ -1,3 +1,4 @@
+import { FileInput } from "@/components/file-input";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
@@ -75,12 +76,12 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
           </li>))}</ul>
         <form action={uploadPhotos} className="mt-5 space-y-3 rounded-xl bg-sand-100 p-4">
           <input type="hidden" name="id" value={v.id} />
-          <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp,image/heic" className="input" required aria-label="Photos" />
+          <FileInput name="photos" multiple accept="image/jpeg,image/png,image/webp,image/heic" className="input" required aria-label="Photos" />
           <div className="grid gap-3 sm:grid-cols-[1fr_160px]"><input className="input" name="alt" placeholder="Describe the photo, e.g. 'King bed in rear bedroom of the Fortis 33HB'" required aria-label="Alt text" />
             <select className="input" name="category" aria-label="Category"><option value="exterior">Exterior</option><option value="interior">Interior</option><option value="amenity">Amenity</option><option value="other">Other</option></select></div>
           <Check name="authorized" label="I own these photos or have permission to use them" />
           <Submit>Upload photos</Submit>
-          <p className="text-xs text-muted">Photos are resized, converted to WebP and stripped of location metadata automatically.</p>
+          <p className="text-xs text-muted">Up to 11 MB per upload (usually 2–3 phone photos). Photos are resized, converted to WebP and stripped of location metadata automatically.</p>
         </form>
       </Panel>
     </AdminPage>

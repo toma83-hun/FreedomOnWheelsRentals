@@ -1,5 +1,5 @@
 import "server-only";
-import { q } from "./db";
+import { pool, q, type Db } from "./db";
 import type { PricingSettings } from "./pricing";
 
 export type BusinessSettings = {
@@ -115,8 +115,8 @@ export const DEFAULT_SETTINGS: AllSettings = {
   },
 };
 
-export async function getSettings(): Promise<AllSettings> {
-  const rows = await q<{ key: keyof AllSettings; value: Record<string, unknown> }>("SELECT key, value FROM settings");
+export async function getSettings(db: Db = pool): Promise<AllSettings> {
+  const rows = await q<{ key: keyof AllSettings; value: Record<string, unknown> }>("SELECT key, value FROM settings", [], db);
   const out = structuredClone(DEFAULT_SETTINGS) as AllSettings;
   for (const r of rows) {
     if (r.key in out) Object.assign(out[r.key] as object, r.value);

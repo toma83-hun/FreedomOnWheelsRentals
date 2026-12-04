@@ -26,7 +26,7 @@ export async function PostList({ type, intro }: { type: "guide" | "blog"; intro:
             {posts.map((p) => (
               <li key={p.id} className="card overflow-hidden">
                 <Link href={`${l.base}/${p.slug}`} className="block">
-                  {p.cover_key && <div className="relative aspect-[16/9]"><Image src={mediaUrl(p.cover_key)} alt="" fill className="object-cover" unoptimized /></div>}
+                  {p.cover_key && <div className="relative aspect-[16/9]"><Image src={mediaUrl(p.cover_key)} alt="" fill className="object-cover" /></div>}
                   <div className="p-6">
                     <h2 className="text-xl font-semibold text-forest-900">{p.title}</h2>
                     <p className="mt-2 text-sm text-muted">{p.excerpt}</p>
@@ -64,7 +64,7 @@ export function PostArticle({ post, preview = false }: { post: Post; preview?: b
         <h1 className="mt-6 text-4xl font-semibold leading-tight text-forest-900 sm:text-5xl">{post.title}</h1>
         <p className="mt-4 text-lg text-muted">{post.excerpt}</p>
         {post.published_at && <p className="mt-3 text-sm text-muted">Updated {prettyDate(post.updated_at.slice(0, 10), { month: "long", day: "numeric", year: "numeric" })}</p>}
-        {post.cover_key && <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-2xl"><Image src={mediaUrl(post.cover_key)} alt="" fill className="object-cover" priority unoptimized /></div>}
+        {post.cover_key && <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-2xl"><Image src={mediaUrl(post.cover_key)} alt="" fill className="object-cover" priority /></div>}
         <div className="prose-fow mt-8" dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body) }} />
         <aside className="mt-12 rounded-2xl bg-forest-900 p-8 text-sand-100">
           <h2 className="text-2xl font-semibold text-white">Make it a motorhome trip</h2>

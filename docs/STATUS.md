@@ -78,8 +78,8 @@ Register, sign in, password reset, profile, trips, booking detail and timeline, 
 | Scheduled jobs (expiry, reminders, weekly report, cleanup) | 🟢 endpoints · cron container env fixed and quoting tested |
 | Cookieless analytics with AI-assistant source detection | ✅ classification (unit) · 🟢 dashboard |
 | Security: argon2id, sessions, **owner MFA (enforced when enrolled, single-use codes)**, rate limits, audit log, CSP/headers | ✅ |
-| Backups + restore scripts | 🟢 round-trip tested |
-| Docker image + Compose (app, Postgres, Caddy HTTPS, cron/backup) | 🟢 image built and E2E-tested; full compose stack not run here (no public host) |
+| Backups + restore scripts, off-site copy via rclone | 🟢 round-trip tested; off-site copy restored into an empty DB with identical row counts |
+| Docker images + Compose (app, Postgres, Caddy HTTPS, cron/backup), built off-server | 🟢 full compose stack run locally under a 1 vCPU / 1 GB budget with load, stress and soak tests (HOSTING.md); not deployed to a real server |
 | Future AI features | Ready by design: clean JSON data model, analytics events, CMS. No AI features built (none requested as functional). |
 
 ## Next steps (in order)

@@ -26,7 +26,7 @@ One deployable web application, plus PostgreSQL and two small helper containers.
 | Documents | pdf-lib (agreement PDFs), sharp (image processing, EXIF stripping) |
 | Messaging | nodemailer (SMTP), web-push (VAPID), database outbox |
 | Auth | argon2id, database sessions, TOTP MFA |
-| Deployment | Docker multi-stage image, Docker Compose, Caddy |
+| Deployment | Docker multi-stage images built off-server (app, cron, tools), Docker Compose with per-container memory limits, Caddy. Sized for 1 vCPU / 1 GB (HOSTING.md) |
 | Tests | Vitest (unit + integration on real Postgres), Playwright (E2E, desktop + mobile emulation) |
 
 ## 2. Source layout
@@ -49,11 +49,11 @@ src/
     totp.ts, crypto.ts, ratelimit.ts, audit.ts, privacy.ts (export/anonymise)
     notify.ts      outbox, email, push, dedupe
     analytics.ts, reports.ts   cookieless events, funnel, finance reports
-    storage.ts, media.ts       private file storage, image processing
+    storage.ts, media.ts       private file storage, image processing (responsive sizes made at upload)
     content.ts, markdown.ts, seo.ts, settings.ts, dates.ts (Pacific time), money.ts, jobs.ts
   components/      UI components (booking widget, calendars, signature pad, PWA registration, ...)
 db/migrations/     0001_init.sql (schema), 0002_totp_replay.sql
-scripts/           migrate, seed, seed-content, backup.sh, restore.sh, icons
+scripts/           migrate.mjs, seed, seed-content, backup.sh, restore.sh, ship-images.sh, icons
 public/sw.js       service worker (offline rules)
 deploy/            Caddyfile, crontab, cron-start.sh
 tests/             unit/, integration/, e2e/

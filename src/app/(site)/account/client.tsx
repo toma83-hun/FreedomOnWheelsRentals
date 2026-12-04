@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { updateProfile, deleteMyAccount, pay, cancelMyBooking, uploadDocument } from "./actions";
+import { FileInput } from "@/components/file-input";
 
 export function ProfileForm({ name, phone, marketing }: { name: string; phone: string; marketing: boolean }) {
   const [s, a, p] = useActionState(updateProfile, null);
@@ -87,7 +88,7 @@ export function UploadForm({ bookingId }: { bookingId: string }) {
       <input type="hidden" name="bookingId" value={bookingId} />
       <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
         <select name="kind" className="input" aria-label="Document type" defaultValue="drivers_license"><option value="drivers_license">Driver's license</option><option value="insurance">Proof of insurance</option><option value="other">Other</option></select>
-        <input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" capture="environment" className="input" required aria-label="File" />
+        <FileInput maxFileBytes={10 * 1024 * 1024} name="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" capture="environment" className="input" required aria-label="File" />
       </div>
       {s?.error && <p role="alert" className="text-sm text-red-700">{s.error}</p>}{s?.ok && <p className="text-sm text-emerald-700">Uploaded securely.</p>}
       <button className="btn btn-dark" disabled={p}>{p ? "Uploading…" : "Upload"}</button>

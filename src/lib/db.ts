@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 
 declare global {
@@ -8,7 +9,13 @@ declare global {
 function makePool() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  return new Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 10) });
+  return new Pool({
+    connectionString: url,
+    max: Number(process.env.DB_POOL_MAX) || 10,
+    // If the pool is ever exhausted, fail the request after 10 s instead of hanging forever.
+    connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10_000, // blank or 0 never means "wait forever"
+    idleTimeoutMillis: 30_000,
+  });
 }
 
 function realPool(): Pool {
@@ -33,7 +40,22 @@ pg.types.setTypeParser(1082, (v) => v);
 
 export type Db = Pool | PoolClient;
 
+/**
+ * Inside tx(), every query must use the transaction's client. A query on the shared pool from inside a
+ * transaction needs a SECOND connection while the first is held: with N such requests at once and a pool of
+ * N, every request waits forever (the whole site stops). Tests and development fail loudly; production logs.
+ */
+const txClient = new AsyncLocalStorage<PoolClient>();
+let warnedNestedPool = false;
+function assertNotInsideTx(what: string) {
+  if (!txClient.getStore()) return;
+  const msg = `${what} on the shared pool inside a transaction: pass the transaction client instead (pool deadlock risk).`;
+  if (process.env.NODE_ENV !== "production") throw new Error(msg);
+  if (!warnedNestedPool) { warnedNestedPool = true; console.warn(msg, new Error().stack); }
+}
+
 export async function q<T extends QueryResultRow = QueryResultRow>(sql: string, params: unknown[] = [], db: Db = pool): Promise<T[]> {
+  if (db === pool) assertNotInsideTx("Query");
   const r = await db.query<T>(sql, params as never[]);
   return r.rows;
 }
@@ -44,10 +66,11 @@ export async function one<T extends QueryResultRow = QueryResultRow>(sql: string
 }
 
 export async function tx<T>(fn: (c: PoolClient) => Promise<T>, isolation: "READ COMMITTED" | "SERIALIZABLE" = "READ COMMITTED"): Promise<T> {
+  assertNotInsideTx("Nested transaction");
   const c = await pool.connect();
   try {
     await c.query(`BEGIN ISOLATION LEVEL ${isolation}`);
-    const out = await fn(c);
+    const out = await txClient.run(c, () => fn(c));
     await c.query("COMMIT");
     return out;
   } catch (e) {

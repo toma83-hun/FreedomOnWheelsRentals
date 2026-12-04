@@ -49,3 +49,6 @@ next-env.d.ts
 # Downloadable backups and review packages (generated, never committed)
 /deliverables
 
+
+# Off-site backup credentials (rclone config) live only on the server
+/deploy/rclone/

@@ -11,7 +11,7 @@
 | 7 | Deposits: **authorization hold** by default, charge-and-refund or manual as alternatives | No money moves unless damage; holds expire ~7 days, so collected 1 day before pickup | Long trips may need charge-and-refund |
 | 8 | **Simulated payment provider** in development | Full flow testable without keys or money; same settlement code path | Must still be validated with Stripe test mode |
 | 9 | Two **interlocks**: live payments need `ALLOW_LIVE_PAYMENTS=yes` + live site; live bookings need owner approvals | Enforces "nothing goes live without explicit owner approval" in code, not just process | — |
-| 10 | **Self-hosted on one VPS with Docker Compose** | Under $20/month, data ownership, no commercial-use restrictions | Owner (or a helper) maintains a server; backups scripted |
+| 10 | **Self-hosted on one VPS with Docker Compose** | About $6/month (1 GB server, measured sufficient), data ownership, no commercial-use restrictions | Owner (or a helper) maintains a server; backups scripted |
 | 11 | Every data-driven page **rendered per request**; builds need no DB | Prices, content and indexing mode change at runtime; simpler CI/Docker | Slightly more server work per view (negligible at this scale) |
 | 12 | **Cookieless first-party analytics** | Privacy-friendly, no consent banner needed for analytics, free, measures AI-assistant referrals | Less detail than third-party tools |
 | 13 | **Service worker allowlist**: public pages cache for offline, private never, availability network-only | Meets "never present cached availability", protects personal data | Offline mode is read-only |

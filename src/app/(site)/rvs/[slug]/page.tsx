@@ -76,11 +76,11 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
         {photos.length > 0 ? (
           <div className="grid gap-2 overflow-hidden rounded-[1.5rem] md:grid-cols-4 md:grid-rows-2">
             <div className="relative aspect-[16/10] md:col-span-2 md:row-span-2 md:aspect-auto">
-              <Image src={mediaUrl(hero.storage_key)} alt={hero.alt} fill priority sizes="(min-width:768px) 50vw, 100vw" className="object-cover" unoptimized />
+              <Image src={mediaUrl(hero.storage_key)} alt={hero.alt} fill priority sizes="(min-width:768px) 50vw, 100vw" className="object-cover" />
             </div>
             {photos.slice(1, 5).map((p) => (
               <div key={p.id} className="relative hidden aspect-[4/3] md:block">
-                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="25vw" className="object-cover" unoptimized />
+                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="25vw" className="object-cover" />
               </div>
             ))}
           </div>
@@ -142,7 +142,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
                   <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {(list as typeof photos).map((p) => (
                       <li key={p.id} className="relative aspect-[4/3] overflow-hidden rounded-xl">
-                        <a href={mediaUrl(p.storage_key)} target="_blank" rel="noopener"><Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="(min-width:640px) 33vw, 50vw" className="object-cover" unoptimized /></a>
+                        <a href={mediaUrl(p.storage_key)} target="_blank" rel="noopener"><Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="(min-width:640px) 33vw, 50vw" className="object-cover" /></a>
                       </li>
                     ))}
                   </ul>

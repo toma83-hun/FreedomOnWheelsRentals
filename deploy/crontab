@@ -1,6 +1,6 @@
 # min hour dom mon dow  command   (container time is UTC)
-*/15 * * * *  . /root/cron.env; curl -fsS -m 60 -H "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/expire >/dev/null
-0 16 * * *    . /root/cron.env; curl -fsS -m 120 -H "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/reminders >/dev/null
-0 15 * * 1    . /root/cron.env; curl -fsS -m 120 -H "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/weekly-report >/dev/null
-30 10 * * *   . /root/cron.env; curl -fsS -m 300 -H "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/cleanup >/dev/null
+*/15 * * * *  . /root/cron.env; wget -q -T 60 -O /dev/null --header "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/expire
+0 16 * * *    . /root/cron.env; wget -q -T 120 -O /dev/null --header "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/reminders
+0 15 * * 1    . /root/cron.env; wget -q -T 120 -O /dev/null --header "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/weekly-report
+30 10 * * *   . /root/cron.env; wget -q -T 300 -O /dev/null --header "Authorization: Bearer $CRON_SECRET" $APP_INTERNAL_URL/api/cron/cleanup
 15 10 * * *   . /root/cron.env; sh /scripts/backup.sh >> /backups/backup.log 2>&1

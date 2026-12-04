@@ -1,3 +1,4 @@
+import { FileInput } from "@/components/file-input";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
@@ -31,7 +32,7 @@ export default async function EditPost({ params, searchParams }: { params: Promi
           <Field label="Article (Markdown: ## Heading, - bullet, **bold**, [link](https://…))" name="body" textarea rows={22} defaultValue={p?.body} />
           <div className="grid gap-4 sm:grid-cols-2"><Field label="SEO title" name="seo_title" defaultValue={p?.seo_title} /><Field label="Meta description" name="seo_description" defaultValue={p?.seo_description} /></div>
           <Field label="Review / fact-check notes (private)" name="reviewed_note" textarea rows={2} defaultValue={p?.reviewed_note} />
-          <div>{p?.cover_key && /* eslint-disable-next-line @next/next/no-img-element */ <img src={mediaUrl(p.cover_key)} alt="" className="mb-2 h-32 rounded-lg object-cover" />}<label className="label">Cover image</label><input className="input" type="file" name="cover" accept="image/*" /></div>
+          <div>{p?.cover_key && /* eslint-disable-next-line @next/next/no-img-element */ <img src={mediaUrl(p.cover_key)} alt="" className="mb-2 h-32 rounded-lg object-cover" />}<label className="label">Cover image</label><FileInput className="input" name="cover" accept="image/jpeg,image/png,image/webp,image/heic" /></div>
           <Submit tone="primary">Save</Submit>
         </form>
         {!isNew && <form action={deletePost} className="mt-6"><input type="hidden" name="id" value={p!.id} /><button className="text-sm text-red-700 underline">Delete this post</button></form>}

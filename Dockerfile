@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1
-# Multi-stage build. Targets:
-#   runner – small production image (Next.js standalone server)
-#   tools  – full source + dev deps, for migrations, seeding and maintenance scripts
+# Multi-stage build. Build the images on your own computer or in CI, NOT on the small server
+# (building needs ~2 GB RAM; running needs far less). See docs/HOSTING.md and scripts/ship-images.sh.
+# Targets:
+#   runner – production web app (Next.js standalone server) + database migrations
+#   cron   – scheduled jobs and nightly backups (busybox crond, pg_dump 16, rclone for off-site copies)
+#   tools  – full source + dev deps, for first-time seeding and maintenance scripts (not needed day to day)
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -25,7 +28,20 @@ RUN groupadd -r app && useradd -r -g app app && mkdir -p /data/storage && chown 
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
+# Database migrations run from this same image: docker compose run --rm app node scripts/migrate.mjs
+COPY --chown=app:app db/migrations ./db/migrations
+COPY --chown=app:app scripts/migrate.mjs ./scripts/migrate.mjs
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "server.js"]
+
+# Scheduled jobs + backups. Everything is baked in: nothing is downloaded when the container starts,
+# so a restart during a network or package-mirror outage cannot break hold expiry or backups.
+FROM postgres:16-alpine AS cron
+# Official static rclone binary, version pinned (no package download needed).
+COPY --from=rclone/rclone:1.76 /usr/local/bin/rclone /usr/local/bin/rclone
+COPY deploy/crontab /etc/crontabs/root
+COPY deploy/cron-start.sh /deploy/cron-start.sh
+COPY scripts/backup.sh scripts/restore.sh /scripts/
+CMD ["sh", "/deploy/cron-start.sh"]

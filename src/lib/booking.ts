@@ -38,12 +38,12 @@ export async function listActiveVehicles() {
 }
 
 export async function loadPricingData(vehicleId: string, db: Db = pool) {
-  const [rules, fees, extras, taxes] = await Promise.all([
-    q<RateRule>("SELECT * FROM rate_rules WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active", [vehicleId], db),
-    q<Fee>("SELECT * FROM fees WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db),
-    q<Extra>("SELECT * FROM extras WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db),
-    q<Tax>("SELECT * FROM taxes WHERE is_active", [], db),
-  ]);
+  // Sequential on purpose: a transaction client runs one query at a time anyway (parallel calls on one
+  // client are deprecated in pg), and on the pool it uses 1 connection per quote instead of 4.
+  const rules = await q<RateRule>("SELECT * FROM rate_rules WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active", [vehicleId], db);
+  const fees = await q<Fee>("SELECT * FROM fees WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
+  const extras = await q<Extra>("SELECT * FROM extras WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
+  const taxes = await q<Tax>("SELECT * FROM taxes WHERE is_active", [], db);
   return { rules, fees, extras, taxes };
 }
 
@@ -54,7 +54,7 @@ export async function isReturningCustomer(userId: string | null | undefined, db:
 }
 
 export async function buildQuote(vehicle: Vehicle, input: Omit<QuoteInput, "today" | "returningCustomer">, userId?: string | null, db: Db = pool): Promise<Quote> {
-  const settings = await getSettings();
+  const settings = await getSettings(db);
   const data = await loadPricingData(vehicle.id, db);
   const promo = input.promoCode ? await one<Promo>("SELECT * FROM promo_codes WHERE upper(code) = upper($1)", [input.promoCode.trim()], db) : null;
   const returningCustomer = await isReturningCustomer(userId, db);
@@ -109,7 +109,7 @@ async function logEvent(c: Db, bookingId: string, type: string, message: string 
  * In preview mode the list is informational only (test bookings stay possible).
  */
 export async function bookingBlockers(vehicle: Pick<Vehicle, "data_verified">, db: Db = pool): Promise<string[]> {
-  const s = await getSettings();
+  const s = await getSettings(db);
   const out: string[] = [];
   if (!s.site.pricingConfirmed) out.push("pricing not confirmed");
   if (!s.booking.policiesApproved) out.push("policies not approved");

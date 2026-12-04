@@ -215,6 +215,28 @@ Consolidated in **docs/OWNER-INPUTS.md**: business contact details, RV fact veri
 | Private preview | No public link: that would require public deployment. Instead: (1) a one-command **local private preview** (`docker-compose.preview.yml`, bound to this computer only, simulated payments, noindex), tested with the E2E suite; (2) a **walkthrough gallery**: 4 videos and 48 desktop/phone screenshots of every requested area. See PREVIEW.md. |
 | Scope corrections | Marketplace calendar sync: out of scope by owner decision. Insurance: owner-handled. Paid ads: prohibited. STATUS and REPORT updated. |
 | Organic marketing review | ORGANIC-MARKETING.md. **Found and fixed a real bug**: the booking funnel's "price quote" step was never recorded. Missing items: SEO management UI and redirect manager (≈2 days, recommended before launch). |
-| Hosting | HOSTING.md: one US-region VPS with the existing Docker Compose stack, ≈$15–17/month. The cost estimate was revised up from $6–14 after checking 2026 prices. Vercel's free plan is not allowed for commercial use. |
+| Hosting | *Superseded by section 22:* the 1 GB / $6 server is measured sufficient. |
 | Owner checklist | OWNER-CHECKLIST.md: plain English, every suggestion marked NOT APPROVED. |
 | Other fixes | The public RV page no longer shows an unapproved "Drivers must be 25+" (the minimum age is now unset until the owner decides). The session cookie may drop `Secure` only in the local http preview, never in live mode (tested). |
+
+## 22. Hosting revision: smallest suitable server (measured)
+The owner did not approve $15–20/month, so the application was optimized for and measured on **1 vCPU / 1 GB RAM / 25 GB SSD**. Full evidence: HOSTING.md.
+- **Result: 1 GB is sufficient.** The whole stack peaked at **264 MiB** of a ~700 MiB container budget. That covered realistic traffic, booking races (exactly one winner), 209 signed webhook events, agreement PDFs, admin work, 12 MP photo uploads, a stress test at about 13× realistic traffic (0 errors) and a 10-minute soak with no memory growth. There were no out-of-memory kills or restarts.
+- **Recommendation:** DigitalOcean 1 GB droplet, San Francisco, **$6/month** (+$1.20 optional weekly backups), or Vultr or Linode at $5. Hetzner is not cheaper for a US business. AWS Lightsail's $5 plan has only 512 MB, which is too tight. **Nothing was purchased.**
+- **Optimizations:**
+  - upload-time image sizes replaced the memory-hungry on-demand resizer;
+  - Node heap and malloc tuning;
+  - small-server PostgreSQL settings with durability unchanged;
+  - per-container memory limits;
+  - capped logs;
+  - images built off-server and shipped over SSH (`scripts/ship-images.sh`);
+  - leaner production image.
+- **Real bugs found while doing this, all fixed** (TESTING.md 10–16):
+  - booking-request pool deadlock;
+  - an image-resizer out-of-memory crash, also a denial-of-service vector;
+  - off-site backups that never ran;
+  - a cron start-up internet dependency;
+  - silently failing large uploads;
+  - photo delete breaking a blog cover;
+  - old archives in the production image.
+- **Limits:** emulated with kernel limits rather than on a real droplet; OS overhead estimated; shared-vCPU speed may differ; swap not tested. A 2 GB server (~$12) is the fallback **only if** monitoring after launch shows a need.

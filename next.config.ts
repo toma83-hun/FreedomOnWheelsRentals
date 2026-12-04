@@ -33,8 +33,15 @@ const nextConfig: NextConfig = {
   // and dynamic rendering for authenticated pages. See docs/DECISIONS.md.
   poweredByHeader: false,
   output: "standalone",
+  // storage.ts resolves STORAGE_DIR at runtime, which makes the file tracer copy the whole project into the
+  // production bundle (docs, tests, backups...). None of that is needed at runtime. Keep these patterns to
+  // top-level folders whose names cannot occur inside packages ("src" or "scripts" would match package files).
+  outputFileTracingExcludes: { "*": ["./docs/**", "./deliverables/**", "./tests/**", "./storage/**", "./backups/**", "./test-results/**", "./playwright-report/**", "./.git/**"] },
   serverExternalPackages: ["@node-rs/argon2", "pg", "sharp", "web-push", "nodemailer", "pdf-lib", "qrcode"],
   experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  // No on-the-fly image resizing (it can exhaust memory on a 1 GB server): uploads are resized once into
+  // fixed widths and this loader picks one. The built-in optimizer endpoint is therefore unused.
+  images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", deviceSizes: [480, 960, 1600, 2000], imageSizes: [240] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

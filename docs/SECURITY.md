@@ -53,6 +53,11 @@ Login per IP and per email · registration per IP · MFA attempts per user (10 p
 - Secrets live only in environment files (`.env.local`, `.env.production`), which `.gitignore` excludes. `.env.example` contains placeholders only.
 - The repository was checked before each commit: no keys, tokens or passwords are committed. The seed refuses default test passwords in production.
 
+## Resource exhaustion (small server)
+- The on-demand image resizer (`/_next/image`) is disabled: it could be driven out of memory by anonymous requests. Photo sizes are generated once, at upload, by the owner.
+- Each container has a memory limit, the Node heap is capped and logs are size-capped, so one runaway component cannot take down the database or fill the disk.
+- Database connection waits time out after 10 s (no indefinite hangs). A development and test guard rejects pool queries made inside a transaction (a deadlock pattern).
+
 ## Not yet done (recommendations)
 - External penetration test or review before accepting real payments.
 - Rotate `APP_SECRET` procedure (re-encrypt TOTP secrets) is not automated.

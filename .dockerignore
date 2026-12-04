@@ -8,3 +8,9 @@ backups
 test-results
 playwright-report
 *.log
+# Not needed to build or run the image (and must never ship inside it)
+deliverables
+docs
+tests
+*.md
+!README.md

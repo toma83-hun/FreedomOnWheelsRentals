@@ -1,9 +1,18 @@
-# Production-style stack for a single small VPS (1 vCPU / 1–2 GB RAM is enough).
-#   cp .env.example .env.production   # fill in values
-#   docker compose up -d --build
-#   docker compose run --rm tools npm run db:migrate
-#   docker compose run --rm -e SEED_ADMIN_EMAIL=... -e SEED_ADMIN_PASSWORD=... tools npm run db:seed
-# See docs/DEPLOYMENT.md. Nothing here is deployed automatically.
+# Production stack sized for the smallest suitable server: 1 vCPU, 1 GB RAM, ~25 GB SSD.
+# Measured on that budget (docs/HOSTING.md): app + database + HTTPS + cron fit with headroom.
+#
+# Images are BUILT ELSEWHERE (your computer or CI) and shipped to the server: building needs ~2 GB RAM.
+#   On your computer:  scripts/ship-images.sh user@server        (builds, transfers, no registry needed)
+#   On the server:     docker compose run --rm app node scripts/migrate.mjs
+#                      docker compose up -d
+# First install only (creates the owner account and draft fleet data): see docs/DEPLOYMENT.md.
+# Nothing here is deployed automatically.
+
+x-logging: &logging
+  # Cap container logs so they can never fill the small disk (3 x 10 MB per service).
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   db:
     image: postgres:16-alpine
@@ -12,30 +21,74 @@ services:
       POSTGRES_DB: fow
       POSTGRES_USER: fow
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Small-server tuning: the whole database is a few MB; durability settings are left at safe defaults
+    # (fsync and synchronous_commit stay ON, so a confirmed booking is never lost on a crash).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - effective_cache_size=192MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - max_connections=25
+      - -c
+      - max_worker_processes=2
+      - -c
+      - max_parallel_workers=0
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - jit=off
+      - -c
+      - max_wal_size=256MB
+      - -c
+      - min_wal_size=32MB
+    shm_size: 64m
+    mem_limit: ${DB_MEM_LIMIT:-160m}   # measured peak ~35 MiB
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U fow -d fow"], interval: 10s, retries: 5 }
+    logging: *logging
 
   app:
-    build: { context: ., target: runner }
+    image: ${FOW_APP_IMAGE:-fow-app:latest}
+    build: { context: ., target: runner }   # only used if you choose to build on the server
     restart: unless-stopped
     env_file: .env.production
     environment:
       DATABASE_URL: postgresql://fow:${POSTGRES_PASSWORD}@db:5432/fow
       STORAGE_DIR: /data/storage
+      DB_POOL_MAX: ${DB_POOL_MAX:-5}
+      # Cap the JavaScript heap so Node collects garbage early instead of growing into the server's memory.
+      NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-192}
+      # Fewer glibc memory arenas: measured -33% peak memory while processing photo uploads (sharp/libvips).
+      MALLOC_ARENA_MAX: "2"
+    # Measured peaks (docs/HOSTING.md): ~140 MiB realistic load, ~180 MiB during photo uploads,
+    # ~330 MiB with 25 visitors hammering the site non-stop.
+    mem_limit: ${APP_MEM_LIMIT:-400m}
     volumes: [storage:/data/storage]
     depends_on: { db: { condition: service_healthy } }
+    logging: *logging
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment: { SITE_DOMAIN: "${SITE_DOMAIN:-localhost}" }
+    mem_limit: 64m   # measured peak ~27 MiB
     volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
     depends_on: [app]
+    logging: *logging
 
-  # Scheduled jobs (hold expiry, reminders, weekly report, cleanup) + nightly backups.
+  # Scheduled jobs (hold expiry, reminders, weekly report, cleanup) + nightly backups with optional off-site copy.
   cron:
-    image: postgres:16-alpine
+    image: ${FOW_CRON_IMAGE:-fow-cron:latest}
+    build: { context: ., target: cron }
     restart: unless-stopped
     env_file: .env.production
     environment:
@@ -46,11 +99,14 @@ services:
       APP_INTERNAL_URL: http://app:3000
       BACKUP_DIR: /backups
       STORAGE_DIR: /data/storage
-    volumes: [./deploy/crontab:/etc/crontabs/root:ro, ./deploy/cron-start.sh:/deploy/cron-start.sh:ro, ./scripts:/scripts:ro, storage:/data/storage:ro, ./backups:/backups]
-    command: ["sh", "/deploy/cron-start.sh"]
+    mem_limit: 128m  # pg_dump + tar + rclone (bounded by BACKUP_RCLONE_FLAGS)
+    volumes: [storage:/data/storage:ro, ./backups:/backups, ./deploy/rclone:/root/.config/rclone:ro]
     depends_on: [app]
+    logging: *logging
 
+  # First-time seeding / maintenance only. Large image (~2 GB): load it when needed, remove it afterwards.
   tools:
+    image: ${FOW_TOOLS_IMAGE:-fow-tools:latest}
     build: { context: ., target: tools }
     profiles: ["tools"]
     env_file: .env.production
