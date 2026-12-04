@@ -42,7 +42,7 @@ export function VehicleCard({ v, photo, priority = false }: { v: Vehicle; photo?
               {highlights.map((a) => <li key={a} className="rounded-full bg-sand-100 px-3 py-1 text-xs font-medium text-forest-800">{a}</li>)}
             </ul>
           )}
-          <span className="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-sunset-600">Check availability <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span></span>
+          <span className="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-sunset-700">Check availability <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span></span>
         </div>
       </Link>
     </article>

@@ -56,7 +56,7 @@ export default async function Home() {
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6" aria-labelledby="fleet-h">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-600">The fleet</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">The fleet</p>
             <h2 id="fleet-h" className="mt-2 text-4xl font-semibold text-forest-900">Motorhomes we own, maintain and love</h2>
           </div>
           <Link href="/rvs" className="text-sm font-semibold text-forest-800 underline-offset-4 hover:underline">View all RVs →</Link>
@@ -99,7 +99,7 @@ export default async function Home() {
 
       {/* HOW IT WORKS */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6" aria-labelledby="how-h">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-600">Simple & transparent</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">Simple & transparent</p>
         <h2 id="how-h" className="mt-2 text-4xl font-semibold text-forest-900">Three steps to the open road</h2>
         <ol className="mt-10 grid gap-6 md:grid-cols-3">
           {[
@@ -108,7 +108,7 @@ export default async function Home() {
             ["Pay securely & go", "Pay your reservation through Stripe, sign your agreement online and hit the road."],
           ].map(([t, d], i) => (
             <li key={t} className="card p-7">
-              <span className="font-display text-5xl font-semibold text-sunset-500/80">0{i + 1}</span>
+              <span className="font-display text-5xl font-semibold text-sunset-700" aria-hidden="true">0{i + 1}</span>
               <h3 className="mt-4 text-xl font-semibold text-forest-900">{t}</h3>
               <p className="mt-2 text-muted">{d}</p>
             </li>
@@ -119,14 +119,14 @@ export default async function Home() {
       {/* DESTINATIONS */}
       <section className="bg-sand-100" aria-labelledby="dest-h">
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-600">Where to go</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">Where to go</p>
           <h2 id="dest-h" className="mt-2 text-4xl font-semibold text-forest-900">Road trips from San Diego</h2>
           <ul className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
             {DESTINATIONS.map((d) => {
               const inner = (<><span className="font-display text-xl font-semibold text-forest-900 sm:text-2xl">{d.name}</span><span className="mt-1 block text-sm text-muted">{d.note}</span></>);
               return (
                 <li key={d.name} className="rounded-2xl border border-sand-300/60 bg-gradient-to-br from-white to-sand-50 p-6">
-                  {d.slug && guideSlugs.has(d.slug) ? <Link href={`/guides/${d.slug}`} className="block">{inner}<span className="mt-3 block text-sm font-semibold text-sunset-600">Read the guide →</span></Link> : inner}
+                  {d.slug && guideSlugs.has(d.slug) ? <Link href={`/guides/${d.slug}`} className="block">{inner}<span className="mt-3 block text-sm font-semibold text-sunset-700">Read the guide →</span></Link> : inner}
                 </li>
               );
             })}
@@ -156,7 +156,7 @@ export default async function Home() {
         <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-sunset-500 to-sunset-600 px-8 py-14 text-white sm:px-14">
           <h2 className="max-w-2xl text-4xl font-semibold">Ready when you are.</h2>
           <p className="mt-3 max-w-xl text-lg text-white/90">Check live availability and get your full quote in seconds — no account needed to look.</p>
-          <Link href="/rvs" className="btn mt-8 bg-white text-sunset-600 hover:bg-sand-50">Check availability</Link>
+          <Link href="/rvs" className="btn mt-8 bg-white text-sunset-700 hover:bg-sand-50">Check availability</Link>
         </div>
       </section>
     </>

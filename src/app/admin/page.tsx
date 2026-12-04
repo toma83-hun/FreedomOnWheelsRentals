@@ -51,7 +51,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Panel title="Booking requests" actions={<Link href="/admin/bookings/new" className="text-sm font-medium text-sunset-600">+ Manual booking</Link>}>
+        <Panel title="Booking requests" actions={<Link href="/admin/bookings/new" className="text-sm font-medium text-sunset-700">+ Manual booking</Link>}>
           {requests.length === 0 ? <p className="text-sm text-muted">No pending requests. 🎉</p> : (
             <ul className="space-y-4">{requests.map((r) => (
               <li key={r.id} className="rounded-xl border border-sand-200 p-4">

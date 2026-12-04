@@ -35,7 +35,7 @@ export function renderMarkdown(md: string): string {
     if (!line.trim()) { flushPara(); flushList(); continue; }
     if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
       flushPara(); flushList();
-      const lvl = Math.min(4, m[1].length + 1); // # → h2 (page owns the h1)
+      const lvl = Math.max(2, Math.min(4, m[1].length)); // # and ## → h2, ### → h3 (the page owns the h1)
       html.push(`<h${lvl} id="${slugifyHeading(m[2])}">${inline(m[2])}</h${lvl}>`);
     } else if (/^---+$/.test(line)) { flushPara(); flushList(); html.push("<hr>"); }
     else if ((m = line.match(/^>\s?(.*)$/))) { flushPara(); flushList(); html.push(`<blockquote>${inline(m[1])}</blockquote>`); }

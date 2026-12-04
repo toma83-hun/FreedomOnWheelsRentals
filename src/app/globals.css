@@ -11,6 +11,7 @@
   --color-sand-100: #f4efe6;
   --color-sand-200: #e9e0d0;
   --color-sand-300: #d8cab2;
+  --color-sunset-700: #96451a;
   --color-sunset-600: #b4561f;
   --color-sunset-500: #c8692c;
   --color-sunset-400: #dd8a4d;
@@ -51,7 +52,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .prose-fow ul, .prose-fow ol { margin: 0 0 1.2rem 1.3rem; }
 .prose-fow ul { list-style: disc; } .prose-fow ol { list-style: decimal; }
 .prose-fow li { margin: 0.35rem 0; }
-.prose-fow a { color: var(--color-sunset-600); text-decoration: underline; text-underline-offset: 3px; }
+.prose-fow a { color: var(--color-sunset-700); text-decoration: underline; text-underline-offset: 3px; }
 .prose-fow blockquote { border-left: 3px solid var(--color-gold-400); padding: 0.4rem 0 0.4rem 1rem; color: var(--color-muted); margin: 1.2rem 0; background: #fff8ec; border-radius: 0 8px 8px 0; }
 .prose-fow img { border-radius: 14px; margin: 1.5rem 0; }
 .prose-fow hr { margin: 2rem 0; border-color: var(--color-sand-200); }
@@ -62,8 +63,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-forest-800); margin-bottom: 0.35rem; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 999px; padding: 0.8rem 1.4rem; font-weight: 600; font-size: 0.97rem; transition: transform .15s, background-color .15s, box-shadow .15s; min-height: 44px; }
 .btn:active { transform: translateY(1px); }
-.btn-primary { background: var(--color-sunset-500); color: #fff; box-shadow: 0 6px 18px -6px rgb(200 105 44 / 0.6); }
-.btn-primary:hover { background: var(--color-sunset-600); }
+.btn-primary { background: var(--color-sunset-600); color: #fff; box-shadow: 0 6px 18px -6px rgb(200 105 44 / 0.6); }
+.btn-primary:hover { background: var(--color-sunset-700); }
 .btn-dark { background: var(--color-forest-800); color: #fff; }
 .btn-dark:hover { background: var(--color-forest-900); }
 .btn-ghost { background: transparent; color: var(--color-forest-800); border: 1px solid var(--color-sand-300); }

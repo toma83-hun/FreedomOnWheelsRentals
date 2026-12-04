@@ -98,7 +98,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
       <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[0.7rem] font-semibold uppercase text-muted" aria-hidden="true">
         {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => <div key={d}>{d}</div>)}
       </div>
-      <div className="mt-1 grid grid-cols-7 gap-1" role="grid" aria-label="Choose pickup and return dates">
+      <div className="mt-1 grid grid-cols-7 gap-1" role="group" aria-label="Choose pickup and return dates">
         {days.map((d, i) => {
           if (!d) return <div key={`b${i}`} />;
           const past = d < today;
@@ -111,7 +111,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
           return (
             <button key={d} type="button" disabled={disabled} onClick={() => pick(d)} aria-pressed={!!isEdge}
               aria-label={`${pretty(d)}${blocked ? ", unavailable" : ""}`}
-              className={`relative h-10 rounded-lg text-sm transition ${isEdge ? "bg-forest-800 font-semibold text-white" : inRange ? "bg-forest-100 text-forest-900" : disabled ? "cursor-not-allowed text-zinc-300 line-through" : "text-forest-900 hover:bg-sand-100"}`}>
+              className={`relative h-10 rounded-lg text-sm transition ${isEdge ? "bg-forest-800 font-semibold text-white" : inRange ? "bg-forest-100 text-forest-900" : disabled ? "cursor-not-allowed text-zinc-400 line-through" : "text-forest-900 hover:bg-sand-100"}`}>
               {Number(d.slice(8))}
             </button>
           );
@@ -119,7 +119,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded bg-forest-800 align-middle" />Selected</span>
-        <span><span className="mr-1 align-middle text-zinc-300 line-through">12</span>Unavailable</span>
+        <span><span className="mr-1 align-middle text-zinc-500 line-through" aria-hidden="true">12</span>Unavailable</span>
         {asOf && <span>Live availability · checked {new Date(asOf).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
       </div>
       {availError && <p role="alert" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{availError}</p>}

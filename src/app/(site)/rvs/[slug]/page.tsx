@@ -53,7 +53,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
     description: v.seo_description ?? v.tagline ?? undefined,
     image: photos.map((p) => `${appUrl()}${mediaUrl(p.storage_key)}`),
     additionalProperty: Object.entries(v.specs).map(([name, value]) => ({ "@type": "PropertyValue", name, value })),
-    offers: v.base_nightly_cents > 0 ? {
+    // Never publish a price in structured data until the owner has confirmed pricing (Admin → Settings).
+    offers: v.base_nightly_cents > 0 && settings.site.pricingConfirmed ? {
       "@type": "Offer",
       availability: "https://schema.org/InStock",
       businessFunction: "http://purl.org/goodrelations/v1#LeaseOut",
@@ -90,7 +91,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
 
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_400px]">
         <article>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-600">{v.vehicle_class}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">{v.vehicle_class}</p>
           <h1 className="mt-2 text-4xl font-semibold text-forest-900 sm:text-5xl">{title}</h1>
           {v.tagline && <p className="mt-3 text-lg text-muted">{v.tagline}</p>}
           <ul className="mt-6 flex flex-wrap gap-3 text-sm">

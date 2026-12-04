@@ -30,7 +30,7 @@ export async function PostList({ type, intro }: { type: "guide" | "blog"; intro:
                   <div className="p-6">
                     <h2 className="text-xl font-semibold text-forest-900">{p.title}</h2>
                     <p className="mt-2 text-sm text-muted">{p.excerpt}</p>
-                    <span className="mt-4 inline-block text-sm font-semibold text-sunset-600">Read more →</span>
+                    <span className="mt-4 inline-block text-sm font-semibold text-sunset-700">Read more →</span>
                   </div>
                 </Link>
               </li>

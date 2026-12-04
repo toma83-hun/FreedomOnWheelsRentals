@@ -73,7 +73,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
                   {p.refunded_cents > 0 && <p className="text-xs text-muted">Refunded {usd(p.refunded_cents, { cents: true })}</p>}
                   {p.note && <p className="text-xs text-muted">{p.note}</p>}
                   {["succeeded", "partially_refunded"].includes(p.status) && p.provider !== "cash" && (
-                    <details className="mt-2"><summary className="cursor-pointer text-xs text-sunset-600">Refund…</summary>
+                    <details className="mt-2"><summary className="cursor-pointer text-xs text-sunset-700">Refund…</summary>
                       <form action={refund} className="mt-2 flex flex-wrap gap-2">{hid}<input type="hidden" name="paymentId" value={p.id} />
                         <input className="input !w-32" name="amount" placeholder="$" inputMode="decimal" defaultValue={dollars((p.captured_cents ?? p.amount_cents) - p.refunded_cents)} aria-label="Refund amount" />
                         <input className="input !w-48" name="reason" placeholder="Reason" aria-label="Reason" /><Submit small tone="danger">Refund</Submit></form></details>

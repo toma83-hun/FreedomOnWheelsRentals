@@ -37,6 +37,9 @@ describe("Markdown renderer", () => {
     expect(h).toContain("<ul><li><strong>a</strong></li><li><em>b</em></li></ul>");
     expect(h).toContain('rel="noopener"');
   });
+  it("never emits an h1 and keeps heading levels sequential", () => {
+    expect(renderMarkdown("# A\n\n## B\n\n### C")).toBe('<h2 id="a">A</h2>\n<h2 id="b">B</h2>\n<h3 id="c">C</h3>');
+  });
   it("template variables cannot inject HTML once rendered", () => {
     const md = renderTemplate("Renter: {{renter.name}} {{missing}}", { "renter.name": "<b onclick=x>Eve</b>" });
     expect(md).toContain("[missing]");

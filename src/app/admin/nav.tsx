@@ -35,9 +35,9 @@ export function AdminNav({ variant }: { variant: "side" | "bottom" }) {
   return (
     <nav aria-label="Owner quick" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-sand-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       {ITEMS.filter((i) => BOTTOM.includes(i.href)).map((i) => (
-        <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.68rem] font-medium ${active(i.href) ? "text-sunset-600" : "text-forest-800"}`}><Icon d={i.icon} />{i.label}</Link>
+        <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.68rem] font-medium ${active(i.href) ? "text-sunset-700" : "text-forest-800"}`}><Icon d={i.icon} />{i.label}</Link>
       ))}
-      <Link href="/admin/more" className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.68rem] font-medium ${path === "/admin/more" ? "text-sunset-600" : "text-forest-800"}`}><Icon d="M5 12h.01M12 12h.01M19 12h.01" />More</Link>
+      <Link href="/admin/more" className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.68rem] font-medium ${path === "/admin/more" ? "text-sunset-700" : "text-forest-800"}`}><Icon d="M5 12h.01M12 12h.01M19 12h.01" />More</Link>
     </nav>
   );
 }

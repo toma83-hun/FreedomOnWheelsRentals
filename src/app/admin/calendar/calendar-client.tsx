@@ -26,7 +26,7 @@ export function CalendarClient({ month, from, to, today, fleet, vehicles, vehicl
       <div>
         <div className="card overflow-x-auto p-3">
           <table className="border-separate border-spacing-0.5 text-xs">
-            <thead><tr><th className="sticky left-0 z-10 bg-white pr-2 text-left">RV</th>{days.map((d) => <th key={d} className={`w-7 text-center font-medium ${d === today ? "text-sunset-600" : "text-muted"}`}>{Number(d.slice(8))}</th>)}</tr></thead>
+            <thead><tr><th className="sticky left-0 z-10 bg-white pr-2 text-left">RV</th>{days.map((d) => <th key={d} className={`w-7 text-center font-medium ${d === today ? "text-sunset-700" : "text-muted"}`}>{Number(d.slice(8))}</th>)}</tr></thead>
             <tbody>{vehicles.map((v) => (
               <tr key={v.id}><th className="sticky left-0 z-10 whitespace-nowrap bg-white pr-2 text-left font-medium"><Link href={`/admin/calendar?vehicle=${v.id}&month=${month}`} className="underline">{v.name}</Link></th>
                 {days.map((d) => { const e = at(d, v.id); return <td key={d} title={e ? `${LABEL[e.kind]}: ${e.title}` : "Available"} className={`h-8 w-7 rounded ${e ? COLORS[e.kind] : "bg-sand-100"}`}>{e?.booking_id && e.start === d ? <Link href={`/admin/bookings/${e.booking_id}`} className="block h-full w-full" aria-label={e.title} /> : null}</td>; })}

@@ -23,7 +23,7 @@ export function Logo({ light = false }: { light?: boolean }) {
       <span className="shrink-0"><LogoMark /></span>
       <span className={`min-w-0 leading-none ${light ? "text-sand-50" : "text-forest-900"}`}>
         <span className="block font-display text-[1rem] font-semibold tracking-tight min-[380px]:text-[1.2rem]">FreedomOnWheels</span>
-        <span className={`block text-[0.62rem] font-semibold uppercase tracking-[0.32em] ${light ? "text-sand-200" : "text-sunset-600"}`}>Rentals</span>
+        <span className={`block text-[0.62rem] font-semibold uppercase tracking-[0.32em] ${light ? "text-sand-200" : "text-sunset-700"}`}>Rentals</span>
       </span>
     </span>
   );

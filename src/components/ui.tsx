@@ -25,7 +25,7 @@ export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string
     <section className="relative overflow-hidden border-b border-sand-200 bg-gradient-to-b from-sand-100 to-sand-50">
       <div className="mx-auto max-w-7xl px-4 pb-12 pt-10 sm:px-6 lg:pb-16 lg:pt-14">
         {children}
-        {eyebrow && <p className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-sunset-600">{eyebrow}</p>}
+        {eyebrow && <p className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">{eyebrow}</p>}
         <h1 className="mt-3 max-w-3xl text-4xl font-semibold text-forest-900 sm:text-5xl">{title}</h1>
         {intro && <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{intro}</p>}
       </div>
