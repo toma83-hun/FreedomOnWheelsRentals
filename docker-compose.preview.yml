@@ -39,7 +39,7 @@ services:
 
   app:
     image: fow-preview-app
-    build: { context: ., target: runner }
+    build: { context: ., target: runner, args: { PREVIEW_HTTP_BUILD: "yes" } }   # plain-http preview: no https upgrade
     environment: *preview-env
     ports: ["127.0.0.1:3000:3000"]
     volumes: [preview_storage:/data/storage]

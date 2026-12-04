@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
+// Private preview image only (docker-compose.preview.yml passes PREVIEW_HTTP_BUILD=yes): served over plain http on a
+// home network, so browsers must not be told to upgrade requests to https (they exempt only localhost). Real
+// deployments never set it: their builds keep upgrade-insecure-requests and HSTS.
+const httpPreviewBuild = process.env.PREVIEW_HTTP_BUILD === "yes";
+const httpsOnly = isProd && !httpPreviewBuild;
 
 // Content Security Policy. Payments use Stripe-hosted Checkout (a redirect), so no third-party scripts are needed.
 const csp = [
@@ -16,7 +21,7 @@ const csp = [
   "object-src 'none'",
   "worker-src 'self'",
   "manifest-src 'self'",
-  ...(isProd ? ["upgrade-insecure-requests"] : []),
+  ...(httpsOnly ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -25,7 +30,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-  ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
+  ...(httpsOnly ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
 ];
 
 const nextConfig: NextConfig = {

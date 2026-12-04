@@ -13,8 +13,10 @@ RUN npm ci
 FROM deps AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# Set to "yes" ONLY by docker-compose.preview.yml (plain-http private preview). Never for a real deployment.
+ARG PREVIEW_HTTP_BUILD=""
 # The build needs no database or secrets: every data-driven page renders at request time.
-RUN npm run build
+RUN PREVIEW_HTTP_BUILD="$PREVIEW_HTTP_BUILD" npm run build
 
 FROM deps AS tools
 COPY . .

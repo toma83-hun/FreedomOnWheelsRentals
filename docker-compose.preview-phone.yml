@@ -1,0 +1,8 @@
+# Add-on for the private preview: ALSO lets phones and tablets on the same home Wi-Fi open it.
+#   docker compose -f docker-compose.preview.yml -f docker-compose.preview-phone.yml up -d
+# Use only on a trusted private network (home Wi-Fi). It is still TEST data, preview mode, simulated payments.
+services:
+  app:
+    ports: !override ["0.0.0.0:3000:3000"]
+    environment:
+      APP_URL: ${PREVIEW_URL:-http://localhost:3000}
