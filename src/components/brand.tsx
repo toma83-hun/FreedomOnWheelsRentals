@@ -19,10 +19,10 @@ export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <LogoMark />
-      <span className={`leading-none ${light ? "text-sand-50" : "text-forest-900"}`}>
-        <span className="block font-display text-[1.2rem] font-semibold tracking-tight">FreedomOnWheels</span>
+    <span className="flex items-center gap-2 sm:gap-2.5">
+      <span className="shrink-0"><LogoMark /></span>
+      <span className={`min-w-0 leading-none ${light ? "text-sand-50" : "text-forest-900"}`}>
+        <span className="block font-display text-[1rem] font-semibold tracking-tight min-[380px]:text-[1.2rem]">FreedomOnWheels</span>
         <span className={`block text-[0.62rem] font-semibold uppercase tracking-[0.32em] ${light ? "text-sand-200" : "text-sunset-600"}`}>Rentals</span>
       </span>
     </span>
