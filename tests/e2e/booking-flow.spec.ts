@@ -50,21 +50,26 @@ test.describe("access control", () => {
 test("request → approve → pay (simulated) → upload → sign → refund", async ({ browser, isMobile }) => {
   test.skip(isMobile, "Full flow runs once (desktop); mobile project covers layout via other tests.");
   const files = fixtures();
-  const offset = 60 + (Math.floor(Date.now() / 1000) % 250); // spread runs over the calendar to avoid clashes
-  const start = isoDaysFromNow(offset), end = isoDaysFromNow(offset + 3);
-
   const guest = await (await browser.newContext()).newPage();
   await login(guest, GUEST);
-  await guest.goto(`/book/${SLUG}?start=${start}&end=${end}`);
-  await expect(guest.getByText("No payment now")).toBeVisible();
-  await guest.check("input[name=policies]");
-  await guest.click('button:has-text("Send reservation request")');
-  await guest.waitForURL(/\/account\/bookings\/.+requested=1/);
+  // Earlier runs leave bookings behind in the dev database, so try a few random date ranges.
+  let start = "";
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const offset = 30 + Math.floor(Math.random() * 300);
+    start = isoDaysFromNow(offset);
+    const end = isoDaysFromNow(offset + 3);
+    await guest.goto(`/book/${SLUG}?start=${start}&end=${end}`);
+    if (!(await guest.getByText("No payment now").isVisible())) continue;
+    await guest.check("input[name=policies]");
+    await guest.click('button:has-text("Send reservation request")');
+    try { await guest.waitForURL(/\/account\/bookings\/.+requested=1/, { timeout: 8000 }); break; } catch { /* dates taken — retry */ }
+  }
+  await expect(guest).toHaveURL(/requested=1/);
   const bookingId = new URL(guest.url()).pathname.split("/").pop()!;
   await expect(guest.getByText("Awaiting approval").first()).toBeVisible();
 
   // The held dates are no longer offered publicly.
-  const avail = await (await guest.request.get(`/api/availability?vehicle=${SLUG}&from=${start}&to=${end}`)).json();
+  const avail = await (await guest.request.get(`/api/availability?vehicle=${SLUG}&from=${start}&to=${isoDaysFromNow(400)}`)).json();
   expect(JSON.stringify(avail)).toContain(start);
 
   // Another customer cannot see this booking.
