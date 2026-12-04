@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const GUEST = { email: "guest@example.test", password: "Preview-Guest-2026!" };
+const OWNER = { email: "owner@example.test", password: "Preview-Owner-2026!" };
+const SLUG = "2020-fleetwood-fortis-33hb";
+
+async function login(page: Page, who: { email: string; password: string }) {
+  await page.goto("/login");
+  await page.fill("#email", who.email);
+  await page.fill("#password", who.password);
+  await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login")), page.click('button:has-text("Sign in")')]);
+}
+
+function isoDaysFromNow(n: number) {
+  const d = new Date(Date.now() + n * 86400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+// A tiny valid PNG and a file that pretends to be one.
+function fixtures() {
+  const dir = join(tmpdir(), "fow-e2e"); mkdirSync(dir, { recursive: true });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  writeFileSync(join(dir, "license.png"), png);
+  writeFileSync(join(dir, "fake.png"), "<html>not an image</html>");
+  return { good: join(dir, "license.png"), bad: join(dir, "fake.png") };
+}
+
+test.describe("access control", () => {
+  test("anonymous users are sent to login for account and admin", async ({ page }) => {
+    await page.goto("/admin"); await expect(page).toHaveURL(/\/login/);
+    await page.goto("/account"); await expect(page).toHaveURL(/\/login/);
+    expect((await page.request.get("/api/admin/export?type=bookings", { maxRedirects: 0 })).status()).not.toBe(200);
+    expect((await page.request.get("/api/cron/expire")).status()).toBe(401);
+  });
+  test("customers cannot open the admin dashboard", async ({ page }) => {
+    await login(page, GUEST);
+    await page.goto("/admin");
+    await expect(page).not.toHaveURL(/\/admin/);
+  });
+  test("preview site is not indexable", async ({ page }) => {
+    expect(await (await page.request.get("/robots.txt")).text()).toContain("Disallow: /");
+    await page.goto("/");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  });
+});
+
+test("request → approve → pay (simulated) → upload → sign → refund", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "Full flow runs once (desktop); mobile project covers layout via other tests.");
+  const files = fixtures();
+  const offset = 60 + (Math.floor(Date.now() / 1000) % 250); // spread runs over the calendar to avoid clashes
+  const start = isoDaysFromNow(offset), end = isoDaysFromNow(offset + 3);
+
+  const guest = await (await browser.newContext()).newPage();
+  await login(guest, GUEST);
+  await guest.goto(`/book/${SLUG}?start=${start}&end=${end}`);
+  await expect(guest.getByText("No payment now")).toBeVisible();
+  await guest.check("input[name=policies]");
+  await guest.click('button:has-text("Send reservation request")');
+  await guest.waitForURL(/\/account\/bookings\/.+requested=1/);
+  const bookingId = new URL(guest.url()).pathname.split("/").pop()!;
+  await expect(guest.getByText("Awaiting approval").first()).toBeVisible();
+
+  // The held dates are no longer offered publicly.
+  const avail = await (await guest.request.get(`/api/availability?vehicle=${SLUG}&from=${start}&to=${end}`)).json();
+  expect(JSON.stringify(avail)).toContain(start);
+
+  // Another customer cannot see this booking.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/register");
+  await other.fill("#name", "Second Tester"); await other.fill("#email", `tester+${Date.now()}@example.test`); await other.fill("#password", "Another-Test-Pass-1");
+  await other.check("input[name=terms]");
+  await Promise.all([other.waitForURL((u) => !u.pathname.startsWith("/register")), other.click('button:has-text("Create account")')]);
+  const resp = await other.goto(`/account/bookings/${bookingId}`);
+  expect(resp?.status()).toBe(404);
+
+  // Owner approves.
+  const owner = await (await browser.newContext()).newPage();
+  await login(owner, OWNER);
+  await owner.goto(`/admin/bookings/${bookingId}`);
+  await owner.click('button:has-text("Approve request")');
+  await expect(owner.getByText("Approved · awaiting payment").first()).toBeVisible();
+
+  // Guest pays the reservation payment through the simulated checkout.
+  await guest.goto(`/account/bookings/${bookingId}`);
+  await Promise.all([guest.waitForURL(/\/pay\/simulated\//), guest.getByRole("button", { name: /^Pay .* securely$/ }).click()]);
+  await expect(guest.getByText("SIMULATED TEST CHECKOUT")).toBeVisible();
+  await guest.click('button:has-text("Simulate successful payment")');
+  await guest.waitForURL(/paid=1/);
+  await expect(guest.getByText("Confirmed").first()).toBeVisible();
+
+  // Uploads: content is sniffed, a fake image is rejected.
+  await guest.setInputFiles("input[type=file]", files.bad);
+  await guest.click('button:has-text("Upload")');
+  await expect(guest.getByRole("alert")).toBeVisible();
+  await guest.goto(`/account/bookings/${bookingId}`);
+  await guest.setInputFiles("input[type=file]", files.good);
+  await guest.click('button:has-text("Upload")');
+  await expect(guest.getByText("Uploaded securely.")).toBeVisible();
+
+  // Sign the agreement with a drawn signature.
+  await guest.goto(`/account/bookings/${bookingId}`);
+  await Promise.all([guest.waitForURL(/\/account\/agreements\//), guest.click('button:has-text("Review & sign")')]);
+  const pad = guest.locator("canvas"); await pad.scrollIntoViewIfNeeded();
+  const box = (await pad.boundingBox())!;
+  await guest.mouse.move(box.x + 20, box.y + 40); await guest.mouse.down();
+  await guest.mouse.move(box.x + 140, box.y + 20, { steps: 10 }); await guest.mouse.move(box.x + 220, box.y + 70, { steps: 10 }); await guest.mouse.up();
+  await guest.check("input[name=consent]");
+  await guest.click('button:has-text("Sign agreement")');
+  await guest.waitForURL(/signed=1/);
+  const pdfHref = await guest.locator('a[href*="/pdf"]').first().getAttribute("href");
+  const pdf = await guest.request.get(pdfHref!);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+
+  // The private document is only available to authorised users.
+  await owner.goto(`/admin/bookings/${bookingId}`);
+  const fileHref = await owner.locator('a[href^="/api/files/"]').first().getAttribute("href");
+  expect((await other.request.get(fileHref!)).status()).toBeGreaterThanOrEqual(401);
+  const f = await owner.request.get(fileHref!);
+  expect(f.status()).toBe(200);
+  expect(f.headers()["cache-control"]).toContain("no-store");
+
+  // Owner issues a partial refund.
+  await owner.click('summary:has-text("Refund")');
+  await owner.locator('input[aria-label="Refund amount"]').first().fill("25");
+  await owner.locator('button:has-text("Refund")').first().click();
+  await expect(owner.getByText("Refunded $25.00").first()).toBeVisible();
+});
+
+test("public pages render without console errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  for (const path of ["/", "/rvs", `/rvs/${SLUG}`, "/how-it-works", "/faq", "/about", "/contact", "/rv-rentals-san-diego", "/guides", "/install"]) {
+    const r = await page.goto(path);
+    expect(r?.status(), path).toBe(200);
+    await expect(page.locator("h1").first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});

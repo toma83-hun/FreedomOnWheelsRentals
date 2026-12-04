@@ -16,10 +16,13 @@ export function PwaRegister() {
         });
       });
     }).catch(() => {});
+    // Only an UPDATE (an existing worker being replaced) warrants a reload. On a first visit the new
+    // worker claims the page too, and reloading then would interrupt the visitor for no reason.
+    const hadController = !!navigator.serviceWorker.controller;
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       // New version activated. Reload once, but never interrupt someone typing in a form.
-      if (reloaded || document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
+      if (!hadController || reloaded || document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
       reloaded = true;
       window.location.reload();
     });
