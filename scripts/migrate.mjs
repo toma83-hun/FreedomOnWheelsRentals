@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { loadSecretsFile } from "./load-secrets.mjs";
 
 const envFile = process.env.ENV_FILE ?? ".env.local";
 if (existsSync(envFile)) {
@@ -14,6 +15,8 @@ if (existsSync(envFile)) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^"(.*)"$/, "$1");
   }
 }
+
+loadSecretsFile(); // Cloud Run job: secrets mounted as one file (no-op when SECRETS_FILE is unset)
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
 const c = new pg.Client({ connectionString: process.env.DATABASE_URL });

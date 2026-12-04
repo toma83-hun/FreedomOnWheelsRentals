@@ -1,4 +1,8 @@
-# Recurring cost estimate (target: $5–6/month server)
+# Recurring cost estimate
+
+> **Current plan (owner-approved 2026-12-04): Option A, $0/month infrastructure** (Cloud Run, Neon, R2, Resend, Cloudflare Worker, GitHub, Backblaze B2 free tiers), plus a domain at ≈ $10.44/year if approved. What can and cannot be capped is in **CLOUD-DEPLOYMENT.md §3**. The VPS table below remains the fallback (Option B).
+
+## Fallback: VPS (target: $5–6/month server)
 
 > **Superseded budget (2026-12-04):** the owner now targets zero recurring infrastructure cost. See **HOSTING-OPTIONS.md** for options A (free), B (cheapest VPS) and C (upgrade path). The measurements below remain valid and are the evidence for option B.
 

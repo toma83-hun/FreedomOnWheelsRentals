@@ -52,3 +52,12 @@ next-env.d.ts
 
 # Off-site backup credentials (rclone config) live only on the server
 /deploy/rclone/
+
+# Cloud deployment: local copies of secrets and the real Worker config (contain secrets / account ids)
+cloud.env
+*.cloud.env
+/deploy/cloudflare/wrangler.toml
+/deploy/cloudflare/.wrangler/
+
+# Vitest report output
+/.vitest/

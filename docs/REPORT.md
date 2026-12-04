@@ -240,3 +240,12 @@ The owner did not approve $15–20/month, so the application was optimized for a
   - photo delete breaking a blog cover;
   - old archives in the production image.
 - **Limits:** emulated with kernel limits rather than on a real droplet; OS overhead estimated; shared-vCPU speed may differ; swap not tested. A 2 GB server (~$12) is the fallback **only if** monitoring after launch shows a need.
+
+## 23. Option A implementation (owner-approved free cloud hosting)
+The application now also runs on Google Cloud Run + Neon + Cloudflare R2 + Resend, with a free Cloudflare Worker for
+the domain and encrypted nightly backups to Backblaze B2. It was tested after simulated scale-to-zero, including
+reservations, webhooks, PDFs, file storage, scheduled jobs, email and outages. Four bugs were found and fixed, among
+them a crash when the database drops idle connections. The VPS path still works unchanged. **Not deployed, nothing purchased;
+live bookings and payments remain off.** Full consolidated report: **docs/OPTION-A-REPORT.md**. Runbook and
+spending protections: **docs/CLOUD-DEPLOYMENT.md**.
+

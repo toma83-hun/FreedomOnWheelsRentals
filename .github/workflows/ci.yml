@@ -1,0 +1,44 @@
+# Type check, lint and the Vitest suite (unit + integration against a real PostgreSQL) on every push and pull request.
+# Deploys nothing. Cost: a few Actions minutes per run out of the 2,000 free minutes per month (GitHub Free, private repo).
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fow
+          POSTGRES_PASSWORD: fow_ci_only
+          POSTGRES_DB: fow_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fow" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://fow:fow_ci_only@localhost:5432/fow_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Migrate the test database
+        run: DATABASE_URL="$TEST_DATABASE_URL" ENV_FILE=/dev/null node scripts/migrate.mjs
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test

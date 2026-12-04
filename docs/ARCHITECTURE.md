@@ -130,3 +130,11 @@ The `cron` container calls authenticated endpoints (`CRON_SECRET`) for:
 | `ALLOW_HTTP_PREVIEW` | `yes` only in the local preview stack | ignored in live mode |
 
 All configuration comes from environment variables. `.env.example` lists them with placeholders; real values live only on the server.
+
+## 11. Cloud deployment (Option A)
+Same image and code as the VPS path. Differences are configuration only: `STORAGE_DRIVER=s3` (private R2 bucket via
+signed S3 requests, `src/lib/storage.ts`), `PROXY_SHARED_SECRET` (origin lock in `src/proxy.ts`), `CLIENT_IP_HEADER`
+(`src/lib/client-ip.ts`), `SECRETS_FILE` (one mounted secret, `scripts/load-secrets.mjs` loaded by `scripts/start.mjs`).
+Scheduled work runs as two HTTP calls (`/api/cron/hourly`, `/api/cron/daily`) from Cloud Scheduler. All
+notifications are sent inside the request, so nothing runs after the response, which matters because CPU is
+throttled between requests. The domain is served by `deploy/cloudflare/worker.mjs`. Full runbook: CLOUD-DEPLOYMENT.md.

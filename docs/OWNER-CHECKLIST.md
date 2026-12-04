@@ -88,6 +88,18 @@ You don't need these until you decide to go ahead. Never send passwords or secre
 ☐ **Apple Business Connect**: your listing on Apple Maps (optional).
 ☐ **GitHub** (free, private): a safe online copy of the website's code. See GITHUB-SETUP.md (about 3 minutes).
 
+## 8a. For the free cloud hosting you approved (Option A)
+Each of these is free to open. Google and probably Cloudflare R2 ask for a card even though the expected bill is $0.
+- [ ] **Google Cloud** account and billing account. Afterwards we set a $1 budget alert and the emergency switch.
+- [ ] **Neon** (database): no card.
+- [ ] **Cloudflare** (domain, website front, file storage).
+- [ ] **Resend** (email): no card.
+- [ ] **Backblaze B2** (backup copy at a separate company).
+- [ ] **GitHub** private repository (free).
+- [ ] Turn on two-step sign-in for every account.
+- [ ] Choose a **backup passphrase**. Store it in a password manager **and** on paper. Without it the backups cannot be opened.
+- [ ] Tell us when you are ready. **Nothing is deployed until you say so.**
+
 ## 9. Decisions that cost money (we have bought nothing)
 ☐ **Website address (domain name):** which name do you want? About $10–20 per year. We have not checked which names are available.
 ☐ **Hosting:** choose between **A: free hosting ($0 a month; only the domain, about $10 a year)** and **B: a small rented server (about $4.50–5 a month)**. Details and our recommendation are in HOSTING-OPTIONS.md. Nothing is bought until you approve. This must **not** be the trading project's server.

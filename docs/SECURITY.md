@@ -58,8 +58,17 @@ Login per IP and per email · registration per IP · MFA attempts per user (10 p
 - Each container has a memory limit, the Node heap is capped and logs are size-capped, so one runaway component cannot take down the database or fill the disk.
 - Database connection waits time out after 10 s (no indefinite hangs). A development and test guard rejects pool queries made inside a transaction (a deadlock pattern).
 
+## Cloud deployment (Option A)
+- **Origin lock** (`src/proxy.ts`): with `PROXY_SHARED_SECRET` set, the app answers only requests carrying the Worker's secret (constant-time comparison); anything sent straight to the `*.run.app` address gets 403 before any database or storage work. `/api/cron/*` is exempt and keeps its own `CRON_SECRET`.
+- **Client IP**: the visitor address comes from the header set by the trusted front (`CLIENT_IP_HEADER`), which the Worker always overwrites. Without it, the right-most X-Forwarded-For entry minus `TRUSTED_PROXY_HOPS` is used. The visitor-controlled left-most entry is never trusted.
+- **Secrets**: one Secret Manager secret, mounted read-only as a file. Never stored in plain service settings, images or Git. `cloud.env` and `wrangler.toml` are git-ignored.
+- **R2**: private bucket, API token limited to that bucket, no public URL. Private documents are served only through the app's access checks.
+- **Backups** are encrypted with AES-256 (gpg) **before** leaving the runner, so Backblaze cannot read customer data; the passphrase is kept offline.
+- **Least privilege**: the Cloud Run service runs as a dedicated service account with access to its one secret only; Neon backup role read-only; R2 backup token read-only.
+- **Edge cache** stores only `/media/*` and `/_next/static/*` responses marked public with no cookies; pages, account, admin and API responses are never cached.
+
 ## Not yet done (recommendations)
 - External penetration test or review before accepting real payments.
 - Rotate `APP_SECRET` procedure (re-encrypt TOTP secrets) is not automated.
-- Encrypted-at-rest storage for private documents relies on server disk encryption (enable it at the VPS provider if offered).
+- Encrypted-at-rest storage for private documents relies on server disk encryption (enable it at the VPS provider if offered). R2 and Neon encrypt data at rest by default (*verify*).
 - Account-lockout notifications to the owner after repeated failed sign-ins (rate-limited, but not alerted).

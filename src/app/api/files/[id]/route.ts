@@ -1,6 +1,6 @@
 import { getSession, adminOrNull } from "@/lib/auth";
 import { one } from "@/lib/db";
-import { getFile } from "@/lib/storage";
+import { getFile, isNotFound } from "@/lib/storage";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,13 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const admin = await adminOrNull();
   if (!d || (d.user_id !== s.user.id && !admin)) return new Response("Not found", { status: 404 });
   if (admin && d.user_id !== s.user.id) await audit(admin.id, "document.view", "document", id);
-  const buf = await getFile(d.storage_key);
+  let buf: Buffer;
+  try { buf = await getFile(d.storage_key); }
+  catch (e) {
+    if (isNotFound(e)) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+    console.error("document read failed", (e as Error).message);
+    return new Response("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
+  }
   return new Response(new Uint8Array(buf), {
     headers: {
       "Content-Type": d.mime,

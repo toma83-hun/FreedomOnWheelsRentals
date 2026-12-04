@@ -3,10 +3,13 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { hash, verify } from "@node-rs/argon2";
+import { resolveClientIp } from "./client-ip";
 import { one, q } from "./db";
 import { randomToken, sha256 } from "./crypto";
 
-export const SESSION_COOKIE = "fow_session";
+/** Cookie name is configurable: Firebase Hosting (one option for the custom domain) forwards ONLY a cookie
+ * named "__session" to Cloud Run. Default unchanged. */
+export const SESSION_COOKIE = /^[A-Za-z0-9_]{1,40}$/.test(process.env.SESSION_COOKIE_NAME ?? "") ? process.env.SESSION_COOKIE_NAME! : "fow_session";
 const SESSION_DAYS = 30;
 const ADMIN_SESSION_HOURS = 12;
 
@@ -37,8 +40,7 @@ export function passwordProblems(pw: string): string | null {
 }
 
 export async function clientIp(): Promise<string> {
-  const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
+  return resolveClientIp(await headers());
 }
 
 /**

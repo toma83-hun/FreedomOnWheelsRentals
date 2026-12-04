@@ -49,6 +49,9 @@ Dashboard → Developers → Webhooks → endpoint `https://<domain>/api/stripe/
 `checkout.session.expired`, `charge.refunded`, `payment_intent.canceled`. Put the signing secret in `STRIPE_WEBHOOK_SECRET`.
 For local testing: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
+> **Cloud alternative (approved target):** Cloud Run + Neon + R2 + Resend, see **CLOUD-DEPLOYMENT.md**. This file
+> describes the VPS / Docker Compose path, which stays fully supported as the fallback.
+
 ## Scheduled jobs (deploy/crontab, container time UTC)
 | Job | Schedule | Purpose |
 |-----|----------|---------|

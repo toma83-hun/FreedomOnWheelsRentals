@@ -1,5 +1,9 @@
 # Hosting options: zero-cost first (findings for owner decision)
 
+> **Decision (2026-12-04): the owner approved Option A.** It is implemented and tested locally; see
+> **CLOUD-DEPLOYMENT.md**. One change from the plan below: the custom domain uses a **free Cloudflare Worker**
+> in front of Cloud Run instead of Cloud Run domain mapping, which Google labels preview and not production-ready.
+
 **Status: findings only. Nothing has been changed in the application, and nothing has been purchased, signed up for or activated.**
 This supersedes all earlier hosting budget recommendations (HOSTING.md keeps the measured 1 GB server evidence, which is still valid for option B).
 
@@ -135,7 +139,7 @@ GitHub Actions (free): hourly/daily calls to /api/cron/*, nightly pg_dump + file
   - Cloud Run is set to max 1 instance.
   - A spend-cap budget is added.
   - Alerts go to the owner.
-  - **No load balancer:** a Google load balancer costs roughly $18+/month (verify), so the custom domain uses direct mapping.
+  - **No load balancer:** a Google load balancer costs roughly $18+/month (verify), so the custom domain uses a free Cloudflare Worker in front (implemented; domain mapping is preview-only).
 - **Old container images over 0.5 GB:** a cleanup policy deletes them.
 - **R2 beyond 10 GB or the operation limits:** not expected. Photos are about 1 MB each.
 - **Resend over 100 emails/day:** sends fail; nothing is charged.

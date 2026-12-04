@@ -38,7 +38,9 @@ const nextConfig: NextConfig = {
   // top-level folders whose names cannot occur inside packages ("src" or "scripts" would match package files).
   outputFileTracingExcludes: { "*": ["./docs/**", "./deliverables/**", "./tests/**", "./storage/**", "./backups/**", "./test-results/**", "./playwright-report/**", "./.git/**"] },
   serverExternalPackages: ["@node-rs/argon2", "pg", "sharp", "web-push", "nodemailer", "pdf-lib", "qrcode"],
-  experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  // proxyClientMaxBodySize: src/proxy.ts makes Next buffer request bodies (default cap 10 MB); keep it in step
+  // with the 12 MB Server Action limit so 11 MB photo uploads are never truncated.
+  experimental: { serverActions: { bodySizeLimit: "12mb" }, proxyClientMaxBodySize: "12mb" },
   // No on-the-fly image resizing (it can exhaust memory on a 1 GB server): uploads are resized once into
   // fixed widths and this loader picks one. The built-in optimizer endpoint is therefore unused.
   images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", deviceSizes: [480, 960, 1600, 2000], imageSizes: [240] },

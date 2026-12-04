@@ -3,10 +3,11 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { rateLimit } from "./ratelimit";
 import { appUrl } from "./settings";
+import { resolveClientIp } from "./client-ip";
 
+/** Trusted client IP for this deployment (see src/lib/client-ip.ts). */
 export async function ipFromHeaders() {
-  const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
+  return resolveClientIp(await headers());
 }
 
 export const noStore = { "Cache-Control": "private, no-store, max-age=0" };

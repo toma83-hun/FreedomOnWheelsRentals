@@ -1,0 +1,17 @@
+# Copy to wrangler.toml (gitignored) and fill in. Deploy only after owner approval:
+#   npx wrangler@4 deploy --config deploy/cloudflare/wrangler.toml
+#   npx wrangler@4 secret put PROXY_SHARED_SECRET --config deploy/cloudflare/wrangler.toml
+# Workers Free plan: no payment method is needed and nothing can be charged.
+name = "fow-front"
+main = "worker.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+# The custom domain (the domain must be on Cloudflare DNS; Cloudflare Registrar puts it there automatically).
+routes = [
+  { pattern = "www.example.com", custom_domain = true },
+  { pattern = "example.com", custom_domain = true },
+]
+
+[vars]
+ORIGIN = "https://fow-REPLACE-uw.a.run.app"

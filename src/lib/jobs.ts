@@ -2,7 +2,7 @@ import "server-only";
 import { q } from "./db";
 import { expireStaleBookings } from "./booking";
 import { notifyCustomer, notifyOwner } from "./notify";
-import { addDays, prettyDate, todayLA } from "./dates";
+import { addDays, dayOfWeek, prettyDate, todayLA } from "./dates";
 import { financeSummary, funnel, periodFor, utilization } from "./reports";
 import { usd } from "./money";
 
@@ -68,4 +68,27 @@ export async function runCleanup() {
   // Analytics retention: raw events kept 25 months
   await q("DELETE FROM analytics_events WHERE created_at < now() - interval '25 months'");
   return { ok: true };
+}
+
+/**
+ * Combined schedules for hosts with few free scheduler slots (Cloud Scheduler: 3 free jobs per billing account).
+ *  hourly: hold and payment-window expiry (holds last 48 h, so hourly is ample; expiry also runs on every write)
+ *  daily:  reminders + cleanup, plus the weekly owner report on Mondays (Pacific time; deduped per week)
+ * Each part runs even if another fails; any failure makes the endpoint return 500 so the scheduler retries.
+ * The individual jobs remain available for the VPS crontab.
+ */
+async function runParts(parts: [string, () => Promise<unknown>][]) {
+  const results: Record<string, unknown> = {};
+  let failed = false;
+  for (const [name, fn] of parts) {
+    try { results[name] = await fn(); }
+    catch (e) { failed = true; results[name] = { error: String((e as Error).message).slice(0, 300) }; console.error(`cron ${name} failed`, e); }
+  }
+  return { ok: !failed, results };
+}
+export const runHourly = () => runParts([["expire", runExpire]]);
+export function runDaily(now: Date = new Date()) {
+  const parts: [string, () => Promise<unknown>][] = [["reminders", runReminders], ["cleanup", runCleanup]];
+  if (dayOfWeek(todayLA(now)) === 1) parts.push(["weekly-report", runWeeklyReport]);
+  return runParts(parts);
 }

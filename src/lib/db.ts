@@ -19,7 +19,14 @@ function makePool() {
 }
 
 function realPool(): Pool {
-  return globalThis.__fowPool ?? (globalThis.__fowPool = makePool());
+  if (globalThis.__fowPool) return globalThis.__fowPool;
+  const p = makePool();
+  // An IDLE pooled connection can be closed by the server at any time: Neon suspends its compute after a few
+  // idle minutes, and a Postgres restart does the same. pg reports that as an 'error' event on the pool; with
+  // no listener Node would crash the whole process. The pool already discards the dead connection, and the
+  // next query opens a fresh one, so logging is all that is needed here.
+  p.on("error", (err) => console.warn("database: idle connection closed by server:", (err as Error).message));
+  return (globalThis.__fowPool = p);
 }
 
 /**

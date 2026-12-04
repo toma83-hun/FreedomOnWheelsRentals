@@ -80,10 +80,13 @@ Register, sign in, password reset, profile, trips, booking detail and timeline, 
 | Security: argon2id, sessions, **owner MFA (enforced when enrolled, single-use codes)**, rate limits, audit log, CSP/headers | ✅ |
 | Backups + restore scripts, off-site copy via rclone | 🟢 round-trip tested; off-site copy restored into an empty DB with identical row counts |
 | Docker images + Compose (app, Postgres, Caddy HTTPS, cron/backup), built off-server | 🟢 full compose stack run locally under a 1 vCPU / 1 GB budget with load, stress and soak tests (HOSTING.md); not deployed to a real server |
+| **Cloud hosting (Option A: Cloud Run + Neon + R2 + Resend, $0/month target)** | 🟢 implemented, scale-to-zero harness passed (TESTING.md) · ⬜ **not deployed**: needs the owner's accounts (CLOUD-DEPLOYMENT.md) |
+| Independent encrypted backups (GitHub Actions → Backblaze B2) with restore check | 🟢 scripts tested end-to-end locally · ⬜ workflow not yet run on GitHub |
 | Future AI features | Ready by design: clean JSON data model, analytics events, CMS. No AI features built (none requested as functional). |
 
 ## Next steps (in order)
 1. Owner completes **docs/OWNER-INPUTS.md** (facts, photos, pricing, policies, legal review).
-2. Stripe **test-mode** run on a staging server (payments, deposit hold/capture/release, webhooks).
-3. SMTP + VAPID configured; real-device tests on iPhone and Android (install, push, signature, uploads).
-4. Owner approval → `SITE_MODE=live`; later, separately, live payments.
+2. Owner creates the free accounts and approves the steps in CLOUD-DEPLOYMENT.md §4 (no deployment happens before that).
+3. Stripe **test-mode** run on a staging server (payments, deposit hold/capture/release, webhooks).
+4. SMTP (Resend) + VAPID configured; real-device tests on iPhone and Android (install, push, signature, uploads).
+5. Owner approval → `SITE_MODE=live`; later, separately, live payments.
