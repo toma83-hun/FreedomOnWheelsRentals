@@ -49,5 +49,3 @@ next-env.d.ts
 # Downloadable backups and review packages (generated, never committed)
 /deliverables
 
-# Generated preview gallery (shipped in the review package, not in Git)
-/docs/preview/
