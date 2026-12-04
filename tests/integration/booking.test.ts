@@ -189,3 +189,16 @@ describe("launch interlock", () => {
     await q("DELETE FROM agreement_templates; DELETE FROM settings; UPDATE vehicles SET data_verified=false");
   });
 });
+
+describe("cookie security", () => {
+  const saved = { ...process.env };
+  afterAll(() => { process.env = saved; });
+  it("HTTP-preview exception never applies to a live site", async () => {
+    const { secureCookies } = await import("@/lib/auth");
+    const env = process.env as Record<string, string | undefined>;
+    env.NODE_ENV = "production"; env.ALLOW_HTTP_PREVIEW = "yes";
+    env.SITE_MODE = "preview"; expect(secureCookies()).toBe(false);
+    env.SITE_MODE = "live"; expect(secureCookies()).toBe(true);
+    delete env.ALLOW_HTTP_PREVIEW; env.SITE_MODE = "preview"; expect(secureCookies()).toBe(true);
+  });
+});

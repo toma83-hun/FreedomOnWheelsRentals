@@ -1,0 +1,48 @@
+# PRIVATE LOCAL PREVIEW — runs the real website with TEST data on your own computer only.
+#   docker compose -f docker-compose.preview.yml up --build
+#   then open http://localhost:3000   (owner dashboard: http://localhost:3000/admin)
+# Stop with Ctrl+C; remove everything with: docker compose -f docker-compose.preview.yml down -v
+#
+# Safety: preview mode (not indexable), simulated payments only (no Stripe, no real money),
+# reachable only from this computer (bound to 127.0.0.1). The secrets below are throwaway
+# preview values: never reuse them for a real deployment.
+name: fow-preview
+
+x-preview-env: &preview-env
+  DATABASE_URL: postgresql://fow:preview-only-db-password@db:5432/fow
+  APP_URL: http://localhost:3000
+  APP_SECRET: preview-only-secret-not-for-production-0000000000
+  CRON_SECRET: preview-only-cron-secret
+  SITE_MODE: preview
+  PAYMENTS_MODE: simulated
+  REQUIRE_ADMIN_MFA: "no"
+  ALLOW_HTTP_PREVIEW: "yes"
+  STORAGE_DIR: /data/storage
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: fow, POSTGRES_USER: fow, POSTGRES_PASSWORD: preview-only-db-password }
+    volumes: [preview_pg:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U fow -d fow"], interval: 3s, retries: 20 }
+
+  # One-off: create tables and load the draft fleet data + TEST accounts.
+  setup:
+    image: fow-preview-tools
+    build: { context: ., target: tools }
+    environment:
+      <<: *preview-env
+      NODE_ENV: development   # lets the seed create the clearly-labelled TEST accounts
+      ENV_FILE: /dev/null
+    command: ["sh", "-c", "npm run db:migrate && npm run db:seed"]
+    depends_on: { db: { condition: service_healthy } }
+
+  app:
+    image: fow-preview-app
+    build: { context: ., target: runner }
+    environment: *preview-env
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [preview_storage:/data/storage]
+    depends_on: { setup: { condition: service_completed_successfully } }
+
+volumes: { preview_pg: {}, preview_storage: {} }

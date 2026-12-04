@@ -28,7 +28,7 @@ export type BookingSettings = {
   requireDriversLicense: boolean;
   requireInsuranceProof: boolean;    // owner-configurable insurance requirement
   insuranceRequirementText: string;  // shown to customers; written by owner
-  minDriverAge: number;
+  minDriverAge: number | null;          // null = not yet set by the owner (nothing is shown publicly)
   pickupWindow: string;
   returnWindow: string;
   cancellationTiers: { daysBefore: number; refundBps: number }[];
@@ -82,7 +82,7 @@ export const DEFAULT_SETTINGS: AllSettings = {
     requireDriversLicense: true,
     requireInsuranceProof: false,
     insuranceRequirementText: "",
-    minDriverAge: 25,
+    minDriverAge: null,
     pickupWindow: "",
     returnWindow: "",
     // DRAFT example tiers — owner must set the real policy before launch.

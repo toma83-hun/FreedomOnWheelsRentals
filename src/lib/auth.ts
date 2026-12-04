@@ -41,6 +41,15 @@ export async function clientIp(): Promise<string> {
   return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
 }
 
+/**
+ * Session cookies are HTTPS-only in production. The single exception is a LOCAL preview on
+ * http://localhost (ALLOW_HTTP_PREVIEW=yes), which is ignored whenever the site is in live mode.
+ */
+export function secureCookies(): boolean {
+  if (process.env.NODE_ENV !== "production") return false;
+  return !(process.env.ALLOW_HTTP_PREVIEW === "yes" && process.env.SITE_MODE !== "live");
+}
+
 export async function createSession(userId: string, opts: { mfaPassed: boolean; admin: boolean }) {
   const token = randomToken(32);
   const h = await headers();
@@ -51,7 +60,7 @@ export async function createSession(userId: string, opts: { mfaPassed: boolean; 
   ]);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: secureCookies(),
     sameSite: "lax",
     path: "/",
     expires,

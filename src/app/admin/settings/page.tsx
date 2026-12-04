@@ -58,7 +58,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="Hold requested dates for (hours)" name="holdHours" type="number" defaultValue={bk.holdHours} />
             <Field label="Time to pay after approval (hours)" name="paymentWindowHours" type="number" defaultValue={bk.paymentWindowHours} />
             <div className="sm:col-span-2"><Check name="autoConfirm" label="Instant approval (skip owner review)" defaultChecked={bk.autoConfirm} hint="Off = you approve every request (recommended at launch)" /></div>
-            <Field label="Minimum driver age" name="minDriverAge" type="number" defaultValue={bk.minDriverAge} />
+            <Field label="Minimum driver age" name="minDriverAge" type="number" defaultValue={bk.minDriverAge ?? ""} hint="Leave empty until decided — nothing is shown to customers until you set it." />
             <Field label="Pickup window" name="pickupWindow" defaultValue={bk.pickupWindow} placeholder="e.g. 2–5 pm" /><Field label="Return window" name="returnWindow" defaultValue={bk.returnWindow} placeholder="e.g. by 11 am" />
             <div className="sm:col-span-2"><Check name="requireDriversLicense" label="Require driver's license upload" defaultChecked={bk.requireDriversLicense} />
               <Check name="requireInsuranceProof" label="Require proof of insurance upload" defaultChecked={bk.requireInsuranceProof} /></div>

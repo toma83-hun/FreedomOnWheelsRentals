@@ -60,7 +60,7 @@ export async function agreementVariables(bookingId: string): Promise<Record<stri
     extra_generator_rate: usd(b.extra_generator_hour_cents, { cents: true }),
     cancellation_policy: s.booking.cancellationPolicyText || s.booking.cancellationTiers.map((t) => `- Cancelled ${t.daysBefore}+ days before pickup: ${bpsToPct(t.refundBps)} refund of rental payments`).join("\n"),
     insurance_requirement: s.booking.insuranceRequirementText || "[Insurance requirements to be specified by the owner]",
-    min_driver_age: String(s.booking.minDriverAge),
+    min_driver_age: s.booking.minDriverAge != null ? String(s.booking.minDriverAge) : "[minimum age to be set by owner]",
     agreement_date: prettyDate(new Date().toISOString().slice(0, 10)),
   };
 }

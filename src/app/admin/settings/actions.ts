@@ -26,7 +26,7 @@ export const saveBooking = adminAction(async (admin, fd) => {
   await saveSettings("booking", {
     holdHours: int(fd, "holdHours") ?? 48, paymentWindowHours: int(fd, "paymentWindowHours") ?? 48, autoConfirm: bool(fd, "autoConfirm"),
     requireDriversLicense: bool(fd, "requireDriversLicense"), requireInsuranceProof: bool(fd, "requireInsuranceProof"), insuranceRequirementText: str(fd, "insuranceRequirementText", 2000),
-    minDriverAge: int(fd, "minDriverAge") ?? 25, pickupWindow: str(fd, "pickupWindow", 100), returnWindow: str(fd, "returnWindow", 100),
+    minDriverAge: int(fd, "minDriverAge") ?? null, pickupWindow: str(fd, "pickupWindow", 100), returnWindow: str(fd, "returnWindow", 100),
     cancellationTiers: tiers, cancellationPolicyText: str(fd, "cancellationPolicyText", 3000), policiesApproved: bool(fd, "policiesApproved"),
   });
   await saveSettings("payment", { depositMethod: (["authorization", "charge_and_refund", "manual"].includes(str(fd, "depositMethod")) ? str(fd, "depositMethod") : "authorization") as "authorization", depositCollectDaysBefore: int(fd, "depositCollectDaysBefore") ?? 1, depositReleaseDaysAfter: int(fd, "depositReleaseDaysAfter") ?? 3 });
