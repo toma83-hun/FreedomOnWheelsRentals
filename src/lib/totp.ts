@@ -31,11 +31,15 @@ export function totpCode(secret: string, counter: number): string {
   const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
   return String(n % 1_000_000).padStart(6, "0");
 }
-export function verifyTotp(secret: string, code: string, now = Date.now(), window = 1): boolean {
-  if (!/^\d{6}$/.test(code)) return false;
+/** Returns the matching time-step (for replay protection) or null. */
+export function matchTotp(secret: string, code: string, now = Date.now(), window = 1): number | null {
+  if (!/^\d{6}$/.test(code)) return null;
   const c = Math.floor(now / 30000);
-  for (let i = -window; i <= window; i++) if (totpCode(secret, c + i) === code) return true;
-  return false;
+  for (let i = -window; i <= window; i++) if (totpCode(secret, c + i) === code) return c + i;
+  return null;
+}
+export function verifyTotp(secret: string, code: string, now = Date.now(), window = 1): boolean {
+  return matchTotp(secret, code, now, window) !== null;
 }
 export const totpUri = (secret: string, account: string, issuer = "FreedomOnWheels Rentals") =>
   `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;

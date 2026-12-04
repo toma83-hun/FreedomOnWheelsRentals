@@ -7,7 +7,7 @@ import { adminMfaRequired, clientIp, createSession, destroySession, getSession, 
 import { rateLimit } from "@/lib/ratelimit";
 import { audit } from "@/lib/audit";
 import { decrypt, encrypt, randomToken, sha256 } from "@/lib/crypto";
-import { generateTotpSecret, totpUri, verifyTotp } from "@/lib/totp";
+import { generateTotpSecret, totpUri, matchTotp } from "@/lib/totp";
 import { notifyCustomer } from "@/lib/notify";
 
 type State = { error?: string; ok?: boolean; qr?: string; secret?: string } | null;
@@ -77,9 +77,12 @@ export async function verifyMfa(_: State, fd: FormData): Promise<State> {
   if (!(await rateLimit(`mfa:${s.user.id}`, 10, 900)).ok) return { error: "Too many attempts. Please wait 15 minutes." };
   const row = await one<{ totp_secret: string | null }>("SELECT totp_secret FROM users WHERE id=$1", [s.user.id]);
   const code = String(fd.get("code") ?? "").replace(/\s/g, "");
-  if (!row?.totp_secret || !verifyTotp(decrypt(row.totp_secret), code)) {
+  const step = row?.totp_secret ? matchTotp(decrypt(row.totp_secret), code) : null;
+  // Atomically accept each code only once: the time-step must be newer than the last one used.
+  const fresh = step !== null && (await one("UPDATE users SET totp_last_step=$2 WHERE id=$1 AND (totp_last_step IS NULL OR totp_last_step < $2) RETURNING id", [s.user.id, step]));
+  if (!fresh) {
     await audit(s.user.id, "auth.mfa_failed", "user", s.user.id, null, await clientIp());
-    return { error: "That code didn't work. Check your authenticator app and try again." };
+    return { error: "That code didn't work. Wait for a new code in your authenticator app and try again." };
   }
   await q("UPDATE sessions SET mfa_passed=true WHERE id=$1", [s.sessionId]);
   await audit(s.user.id, "auth.mfa_passed", "user", s.user.id, null, await clientIp());
@@ -101,8 +104,9 @@ export async function confirmMfaSetup(_: State, fd: FormData): Promise<State> {
   const row = await one<{ totp_secret: string | null; totp_enabled: boolean }>("SELECT totp_secret, totp_enabled FROM users WHERE id=$1", [s.user.id]);
   if (row?.totp_enabled) redirect("/admin");
   const code = String(fd.get("code") ?? "").replace(/\s/g, "");
-  if (!row?.totp_secret || !verifyTotp(decrypt(row.totp_secret), code)) return { error: "That code didn't match. Make sure your phone's clock is set automatically and try again." };
-  await q("UPDATE users SET totp_enabled=true WHERE id=$1", [s.user.id]);
+  const step = row?.totp_secret ? matchTotp(decrypt(row.totp_secret), code) : null;
+  if (step === null) return { error: "That code didn't match. Make sure your phone's clock is set automatically and try again." };
+  await q("UPDATE users SET totp_enabled=true, totp_last_step=$2 WHERE id=$1", [s.user.id, step]);
   await q("UPDATE sessions SET mfa_passed=true WHERE id=$1", [s.sessionId]);
   await audit(s.user.id, "auth.mfa_enabled", "user", s.user.id, null, await clientIp());
   redirect("/admin");

@@ -1,4 +1,5 @@
 import { Client } from "pg";
+import { hash } from "@node-rs/argon2";
 import { loadEnv } from "../../scripts/env";
 
 /** E2E logs in many times; clear login rate-limit counters on the LOCAL preview database first. */
@@ -9,5 +10,10 @@ export default async function globalSetup() {
   const c = new Client({ connectionString: process.env.DATABASE_URL });
   await c.connect();
   await c.query("DELETE FROM rate_limits");
+  // Dedicated TEST admin for the MFA flow (reset each run so it starts without two-step verification).
+  const pw = await hash("Mfa-Test-Admin-2026!", { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+  await c.query(
+    `INSERT INTO users(email, name, role, password_hash) VALUES ('mfa-admin@example.test', 'MFA test admin', 'admin', $1)
+     ON CONFLICT ((lower(email))) DO UPDATE SET password_hash = EXCLUDED.password_hash, totp_enabled = false, totp_secret = NULL`, [pw]);
   await c.end();
 }

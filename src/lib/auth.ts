@@ -91,10 +91,9 @@ export async function requireAdmin(): Promise<User> {
   const s = await getSession();
   if (!s) redirect("/login?next=/admin");
   if (s.user.role !== "admin") redirect("/account");
-  if (adminMfaRequired()) {
-    if (!s.user.totp_enabled) redirect("/mfa/setup");
-    if (!s.mfaPassed) redirect("/mfa");
-  }
+  if (adminMfaRequired() && !s.user.totp_enabled) redirect("/mfa/setup");
+  // Once two-step verification is enrolled it is ALWAYS enforced, even where enrolment itself is optional.
+  if (s.user.totp_enabled && !s.mfaPassed) redirect("/mfa");
   return s.user;
 }
 
@@ -102,7 +101,8 @@ export async function requireAdmin(): Promise<User> {
 export async function adminOrNull(): Promise<User | null> {
   const s = await getSession();
   if (!s || s.user.role !== "admin") return null;
-  if (adminMfaRequired() && (!s.user.totp_enabled || !s.mfaPassed)) return null;
+  if (adminMfaRequired() && !s.user.totp_enabled) return null;
+  if (s.user.totp_enabled && !s.mfaPassed) return null;
   return s.user;
 }
 
