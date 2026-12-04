@@ -45,3 +45,6 @@ next-env.d.ts
 /backups
 /test-results
 /playwright-report
+
+# Downloadable backups and review packages (generated, never committed)
+/deliverables
