@@ -1,5 +1,7 @@
 # Hosting: smallest suitable server (measured)
 
+> **Superseded budget (2026-12-04):** the owner now targets zero recurring infrastructure cost. See **HOSTING-OPTIONS.md** for options A (free), B (cheapest VPS) and C (upgrade path). The measurements below remain valid and are the evidence for option B.
+
 **Nothing has been purchased or activated.** The trading server is not considered and must not be used.
 
 This replaces the earlier $15–20/month recommendation. The owner asked for the smallest commercially suitable server, about **1 vCPU / 1 GB RAM / 25 GB SSD for $5–6/month**, with measured evidence.

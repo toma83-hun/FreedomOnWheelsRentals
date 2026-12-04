@@ -1,5 +1,7 @@
 # Recurring cost estimate (target: $5–6/month server)
 
+> **Superseded budget (2026-12-04):** the owner now targets zero recurring infrastructure cost. See **HOSTING-OPTIONS.md** for options A (free), B (cheapest VPS) and C (upgrade path). The measurements below remain valid and are the evidence for option B.
+
 Prices were checked on provider pages on 2026-12-04 (see HOSTING.md) and **must be re-checked before any purchase**. Nothing has been purchased.
 
 | Item | Typical range | Notes |
