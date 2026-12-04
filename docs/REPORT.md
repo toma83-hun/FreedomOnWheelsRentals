@@ -163,7 +163,7 @@ Details: docs/SECURITY.md.
 | **Simulated only** | Stripe (simulated provider + synthetic webhooks), phones (emulation) |
 | **Real-device / real-service** | **None yet.** Not possible in this environment: no Stripe keys, SMTP, VAPID keys or physical devices. |
 
-Testing found and fixed 8 bugs, including an **MFA bypass**, **TOTP replay** and a **cron secret not reaching jobs** (full list in TESTING.md).
+Testing found and fixed 9 bugs, including an **MFA bypass**, **TOTP replay** and a **cron secret not reaching jobs** (full list in TESTING.md).
 
 ## 16. Deployment and operations
 - Docker Compose stack: app + PostgreSQL + Caddy (auto-HTTPS) + cron/backup container; a `tools` profile handles migrations and seeding.
@@ -172,7 +172,7 @@ Testing found and fixed 8 bugs, including an **MFA bypass**, **TOTP replay** and
 - **Not deployed anywhere.**
 
 ## 17. Costs
-Estimated **~$6–14/month** (VPS + domain; everything else on free tiers or $0). Prices must be re-checked before purchase. Stripe charges per transaction only. Details: docs/COSTS.md.
+Estimated **~$15–17/month** (VPS + snapshots + domain; everything else on free tiers or $0; revised after checking 2026 prices, see HOSTING.md). Prices must be re-checked before purchase. Stripe charges per transaction only. Details: docs/COSTS.md.
 
 ## 18. Not done / limitations (honest list)
 1. Stripe **test-mode** end-to-end run (keys needed), including deposit hold, capture and release.

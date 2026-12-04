@@ -35,7 +35,7 @@ Secrets go only into the server's `.env.production` file (never into Git, chat o
 | C6 | Security deposit amount and method (authorization hold, charge-and-refund, or manual) | $0 / authorization hold |
 | C7 | Reservation payment % and when the balance is due | 30% / 14 days before (defaults) |
 | C8 | **Cancellation policy** tiers and text | example tiers, **not approved** |
-| C9 | Minimum driver age and license requirements | 25 is a **placeholder default** |
+| C9 | Minimum driver age and license requirements | **not set** (the site says only "a valid driver's license is required" until you decide) |
 | C10 | Insurance requirements text (you arrange insurance yourself; this platform does not recommend products) | empty |
 | C11 | Returning-guest and length-of-stay discounts, promo codes | none |
 | C12 | Tick **Pricing confirmed** and **Policies approved** | both off (the live site blocks booking until on) |

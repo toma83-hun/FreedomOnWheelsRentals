@@ -31,6 +31,13 @@ npm run build && npm start &  npm run test:e2e   # Playwright end-to-end (deskto
 | [docs/CONTENT-ROADMAP.md](docs/CONTENT-ROADMAP.md) | Content plan |
 | [docs/COSTS.md](docs/COSTS.md) | Recurring cost estimate |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decisions |
+| [docs/OWNER-CHECKLIST.md](docs/OWNER-CHECKLIST.md) | **Plain-English list of every owner decision** (suggested defaults marked NOT APPROVED) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the system fits together |
+| [docs/database-schema.sql](docs/database-schema.sql) | Full database schema (generated) |
+| [docs/ORGANIC-MARKETING.md](docs/ORGANIC-MARKETING.md) | What is really implemented for organic search, local, AI search, tracking; prioritised plan |
+| [docs/HOSTING.md](docs/HOSTING.md) | Hosting comparison and recommendation (nothing purchased) |
+| [docs/PREVIEW.md](docs/PREVIEW.md) | Private local preview and walkthrough gallery |
+| [docs/GITHUB-SETUP.md](docs/GITHUB-SETUP.md) | Putting the code on GitHub; backups |
 
 ## Project layout
 `src/app/(site)` public site · `src/app/(auth)` sign-in/MFA · `src/app/admin` owner dashboard · `src/app/api` route handlers ·
