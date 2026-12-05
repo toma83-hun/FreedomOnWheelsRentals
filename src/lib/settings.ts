@@ -34,6 +34,8 @@ export type BookingSettings = {
   cancellationTiers: { daysBefore: number; refundBps: number }[];
   cancellationPolicyText: string;
   policiesApproved: boolean;         // legal/policy copy approved by owner
+  directBookingEnabled: boolean;     // owner's master switch for online booking requests on the live site
+  fuelPolicyText: string;            // fuel/propane return rule shown to guests once policies are approved
 };
 
 export type PaymentSettings = {
@@ -93,6 +95,9 @@ export const DEFAULT_SETTINGS: AllSettings = {
     ],
     cancellationPolicyText: "",
     policiesApproved: false,
+    directBookingEnabled: false,
+    // DRAFT proposed by the owner's brief, not approved; shown to guests only once policies are approved.
+    fuelPolicyText: "Return the RV with the fuel and propane at the same levels as at pickup.",
   },
   pricing: {
     reservationPaymentBps: 3000,

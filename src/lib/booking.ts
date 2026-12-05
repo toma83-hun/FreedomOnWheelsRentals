@@ -111,6 +111,7 @@ async function logEvent(c: Db, bookingId: string, type: string, message: string 
 export async function bookingBlockers(vehicle: Pick<Vehicle, "data_verified">, db: Db = pool): Promise<string[]> {
   const s = await getSettings(db);
   const out: string[] = [];
+  if (!s.booking.directBookingEnabled) out.push("online booking turned off by the owner");
   if (!s.site.pricingConfirmed) out.push("pricing not confirmed");
   if (!s.booking.policiesApproved) out.push("policies not approved");
   if (!vehicle.data_verified) out.push("RV details not verified");

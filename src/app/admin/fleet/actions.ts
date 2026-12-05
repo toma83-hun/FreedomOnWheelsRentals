@@ -77,7 +77,19 @@ export const updatePhoto = adminAction(async (admin, fd) => {
     revalidatePublic();
     return "Photo deleted";
   }
-  if (str(fd, "op") === "first") await q("UPDATE vehicle_photos SET sort_order = (SELECT coalesce(min(sort_order),0) - 1 FROM vehicle_photos WHERE vehicle_id=$2) WHERE id=$1", [pid, str(fd, "id")]);
+  const op = str(fd, "op");
+  if (op === "up" || op === "down") {
+    // Swap with the neighbouring photo; ties in sort_order are resolved by id so the order is always total.
+    const cmp = op === "up" ? "<" : ">", dir = op === "up" ? "DESC" : "ASC";
+    await q(`WITH me AS (SELECT id, sort_order, vehicle_id FROM vehicle_photos WHERE id=$1 AND vehicle_id=$2),
+             nb AS (SELECT p.id, p.sort_order FROM vehicle_photos p, me WHERE p.vehicle_id=me.vehicle_id AND (p.sort_order, p.id) ${cmp} (me.sort_order, me.id) ORDER BY p.sort_order ${dir}, p.id ${dir} LIMIT 1),
+             pair AS (SELECT me.id a, me.sort_order ao, nb.id b, nb.sort_order bo FROM me, nb)
+             UPDATE vehicle_photos v SET sort_order = CASE WHEN v.id = pair.a THEN (CASE WHEN pair.ao = pair.bo THEN pair.bo ${op === "up" ? "-" : "+"} 1 ELSE pair.bo END) ELSE pair.ao END
+             FROM pair WHERE v.id IN (pair.a, pair.b)`, [pid, str(fd, "id")]);
+    revalidatePublic();
+    return "Photo moved";
+  }
+  if (op === "first") await q("UPDATE vehicle_photos SET sort_order = (SELECT coalesce(min(sort_order),0) - 1 FROM vehicle_photos WHERE vehicle_id=$2) WHERE id=$1", [pid, str(fd, "id")]);
   else await q("UPDATE vehicle_photos SET alt=$2, category=$3 WHERE id=$1", [pid, str(fd, "alt", 300), str(fd, "category")]);
   revalidatePublic();
   return "Photo updated";

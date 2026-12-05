@@ -24,7 +24,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
   const b = await one<Booking & { vname: string; name: string | null; email: string | null; phone: string | null; start_odometer: number | null; end_odometer: number | null; start_generator_hours: string | null; end_generator_hours: string | null; included_miles_per_night: number | null; extra_mile_cents: number }>(
     `SELECT b.*, v.name vname, v.included_miles_per_night, v.extra_mile_cents, u.name, u.email, u.phone FROM bookings b JOIN vehicles v ON v.id=b.vehicle_id LEFT JOIN users u ON u.id=b.customer_id WHERE b.id=$1`, [id]);
   if (!b) notFound();
-  const [payments, paid, events, docs, agreement, settings, prior, emails] = await Promise.all([
+  const [payments, paid, events, docs, agreement, settings, prior, emails, afterTripFees] = await Promise.all([
     listPayments(id), paidCents(id),
     q<{ type: string; message: string | null; created_at: string }>("SELECT type, message, created_at FROM booking_events WHERE booking_id=$1 ORDER BY created_at DESC", [id]),
     q<{ id: string; kind: string; filename: string; status: string; mime: string }>("SELECT id, kind, filename, status, mime FROM documents WHERE booking_id=$1 ORDER BY created_at DESC", [id]),
@@ -32,6 +32,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
     getSettings(),
     b.customer_id ? one<{ n: number }>("SELECT count(*)::int n FROM bookings WHERE customer_id=$1 AND status='completed' AND id<>$2", [b.customer_id, id]) : null,
     bookingEmails(id),
+    q<{ name: string; calc: string; amount_cents: number }>("SELECT name, calc, amount_cents FROM fees WHERE is_active AND applies='optional' AND (vehicle_id IS NULL OR vehicle_id=$1) ORDER BY sort_order", [b.vehicle_id]),
   ]);
   const payEmail = emails.find((e) => e.audience === "customer" && e.subject.startsWith("Approved"));
   const balance = Math.max(0, b.total_cents - paid);
@@ -67,7 +68,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
               </form>
             </Panel>
           )}
-          {miles != null && <Panel title="Trip usage"><p className="text-sm">Driven {miles} mi{b.included_miles_per_night != null && <> · included {b.included_miles_per_night * nights} mi · <strong>extra {extraMiles} mi = {usd(extraMiles * b.extra_mile_cents, { cents: true })}</strong></>}</p><p className="mt-1 text-xs text-muted">Collect extra charges from the deposit below or record a manual payment.</p></Panel>}
+          {miles != null && <Panel title="Trip usage"><p className="text-sm">Driven {miles} mi{b.included_miles_per_night != null && <> · included {b.included_miles_per_night * nights} mi · <strong>extra {extraMiles} mi = {usd(extraMiles * b.extra_mile_cents, { cents: true })}</strong></>}</p>{afterTripFees.length > 0 && <p className="mt-1 text-sm">If applicable: {afterTripFees.map((f) => `${f.name} ${f.calc === "percent" ? `${f.amount_cents / 100}%` : usd(f.amount_cents, { cents: true })}`).join(" · ")}</p>}<p className="mt-1 text-xs text-muted">Collect extra charges from the deposit below or record a manual payment.</p></Panel>}
 
           <Panel title="Payments">
             <dl className="grid grid-cols-3 gap-3 text-sm"><div><dt className="text-muted">Total</dt><dd className="font-semibold">{usd(b.total_cents, { cents: true })}</dd></div><div><dt className="text-muted">Paid</dt><dd className="font-semibold">{usd(paid, { cents: true })}</dd></div><div><dt className="text-muted">Balance</dt><dd className="font-semibold">{usd(balance, { cents: true })}</dd></div></dl>

@@ -27,7 +27,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
   const vname = (id: string | null) => (id ? vehicles.find((v) => v.id === id)?.name ?? "?" : "All RVs");
   return (
     <AdminPage title="Pricing" subtitle="Base nightly rates, deposits and mileage are set on each RV in Fleet." sp={sp}>
-      {!s.site.pricingConfirmed && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Pricing is marked <strong>unconfirmed</strong> — the website shows a "preview pricing" notice. Seeded values (nightly rate, mileage) came from your public marketplace listing and must be checked. Tick "Pricing confirmed" below when ready.</p>}
+      {!s.site.pricingConfirmed && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Pricing is marked <strong>unconfirmed</strong> — the website shows a "preview pricing" notice. The values filled in now (nightly rate, mileage, deposit, fees) are drafts and must be checked. Tick "Pricing confirmed" below when ready.</p>}
       <div className="space-y-6">
         <Panel title="Payment schedule & discounts">
           <form action={savePolicy} className="grid gap-4 sm:grid-cols-3">
@@ -108,7 +108,7 @@ function FeeForm({ vehicles, f }: { vehicles: { id: string; name: string }[]; f?
       <VehicleSelect vehicles={vehicles} value={f?.vehicle_id} />
       <div><label className="label">Calculation</label><select className="input" name="calc" defaultValue={f?.calc ?? "flat"}><option value="flat">Flat per booking</option><option value="per_night">Per night</option><option value="per_mile">Per delivery mile</option><option value="percent">% of rental</option></select></div>
       <Field label="Amount ($ or %)" name="amount" type="number" step="0.01" defaultValue={f ? (f.calc === "percent" ? f.amount_cents / 100 : dollars(f.amount_cents)) : ""} />
-      <div><label className="label">Applies</label><select className="input" name="applies" defaultValue={f?.applies ?? "always"}><option value="always">Every booking</option><option value="pets">When pets come</option><option value="delivery">When delivery requested</option></select></div>
+      <div><label className="label">Applies</label><select className="input" name="applies" defaultValue={f?.applies ?? "always"}><option value="always">Every booking</option><option value="pets">When pets come</option><option value="delivery">When delivery requested</option><option value="optional">When applicable (charged after the trip, not in quotes)</option></select></div>
       <div className="sm:col-span-2"><Field label="Description" name="description" defaultValue={f?.description} /></div>
       <div><Check name="taxable" label="Taxable" defaultChecked={f?.taxable ?? true} /><Check name="is_active" label="Active" defaultChecked={f?.is_active ?? true} /></div>
       <div><Submit small>Save fee</Submit></div>

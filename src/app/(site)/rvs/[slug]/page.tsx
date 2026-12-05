@@ -163,6 +163,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
               <li>Minimum rental: {v.min_nights} nights.</li>
               <li>Mileage: {!settings.site.pricingConfirmed ? "the mileage allowance is confirmed with your quote" : v.included_miles_per_night == null ? "unlimited" : `${v.included_miles_per_night} miles per night included, then ${usd(v.extra_mile_cents, { cents: true })} per mile`}.</li>
               <li>{settings.booking.minDriverAge != null ? `Drivers must be ${settings.booking.minDriverAge}+ with a valid license` : "A valid driver's license is required"}{settings.booking.requireDriversLicense ? " (uploaded before pickup)" : ""}.</li>
+              {(settings.booking.pickupWindow || settings.booking.returnWindow) && <li>{[settings.booking.pickupWindow && `Pickup ${settings.booking.pickupWindow}`, settings.booking.returnWindow && `return ${settings.booking.returnWindow}`].filter(Boolean).join(", ")}.</li>}
+              {settings.booking.policiesApproved && settings.booking.fuelPolicyText && <li>{settings.booking.fuelPolicyText}</li>}
               <li>{settings.business.pickupLocationNote}</li>
               <li><Link className="underline" href="/policies">Read full rental policies</Link></li>
             </ul>

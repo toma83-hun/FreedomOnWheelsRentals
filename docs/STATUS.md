@@ -4,6 +4,8 @@
 
 **Launch readiness (Dec 5, 2026):** see [LAUNCH-READINESS.md](LAUNCH-READINESS.md) for the direct-booking release: what changed, test results, the owner decisions and connections still needed, rollback, and the post-launch backlog.
 
+**Assignment #005 (Dec 5, 2026):** owner can now switch online booking on/off (enforced on the live site, with a status panel listing what's still missing), add "when applicable" after-trip fees, reorder photos, and edit the fuel/propane rule. The proposed defaults ($1,000 deposit, 100 mi/night, $0.45/mi, unlimited generator, $30/night pet fee, $100 dumping fee, fuel/propane rule, owner approval) are filled in as **unapproved drafts**. The one owner list is [OWNER-CHECKLIST.md](OWNER-CHECKLIST.md).
+
 Legend: ✅ built and verified by automated tests · 🟢 built, verified manually or by one-off checks · 🟡 built, but depends on an external service not yet connected · ⬜ not built
 
 ## Scope decisions (owner, Assignment #002)

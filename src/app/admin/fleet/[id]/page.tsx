@@ -71,7 +71,7 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
             <form action={updatePhoto} className="space-y-1 p-2"><input type="hidden" name="id" value={v.id} /><input type="hidden" name="photoId" value={p.id} />
               <input className="input !py-1 text-xs" name="alt" defaultValue={p.alt} aria-label="Alt text" />
               <div className="flex flex-wrap gap-1"><select className="input !w-auto !py-1 text-xs" name="category" defaultValue={p.category} aria-label="Category"><option>exterior</option><option>interior</option><option>amenity</option><option>other</option></select>
-                <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="save">Save</button>{i > 0 && <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="first">Make cover</button>}<button className="rounded-lg px-2 text-xs text-red-700" name="op" value="delete">Delete</button></div>
+                <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="save">Save</button>{i > 0 && <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="up" aria-label="Move earlier">←</button>}{i < photos.length - 1 && <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="down" aria-label="Move later">→</button>}{i > 0 ? <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="first">Make cover</button> : <span className="rounded-lg bg-forest-100 px-2 text-xs leading-6 text-forest-900">Cover</span>}<button className="rounded-lg px-2 text-xs text-red-700" name="op" value="delete">Delete</button></div>
             </form>
           </li>))}</ul>
         <form action={uploadPhotos} className="mt-5 space-y-3 rounded-xl bg-sand-100 p-4">

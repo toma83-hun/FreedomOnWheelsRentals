@@ -3,6 +3,7 @@ import { requireAdmin, adminMfaRequired } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { getSettings, siteMode } from "@/lib/settings";
 import { paymentsMode } from "@/lib/payments";
+import { bookingBlockers } from "@/lib/booking";
 import { PushToggle } from "@/app/(site)/account/client";
 import { AdminPage, Check, Field, Panel, Submit } from "../_ui";
 import { saveBusiness, saveBooking, testNotification } from "./actions";
@@ -25,6 +26,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     ["Scheduled jobs", !!process.env.CRON_SECRET, process.env.CRON_SECRET ? "Secret set — schedule /api/cron/* (see DEPLOYMENT.md)" : "CRON_SECRET missing"],
   ];
   const b = s.business, bk = s.booking;
+  // Site-wide reasons the live site would refuse online requests (per-RV "details verified" is checked on each RV).
+  const closedBecause = await bookingBlockers({ data_verified: true });
   return (
     <AdminPage title="Settings" sp={sp}>
       <div className="space-y-6">
@@ -37,6 +40,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <form action={testNotification} className="mt-3"><Submit small tone="ghost">Send test notification</Submit></form>
           <details className="mt-3"><summary className="cursor-pointer text-sm font-medium">Owner notification outbox</summary>
             <ul className="mt-2 space-y-1 text-xs">{outbox.map((o, i) => <li key={i} className="flex justify-between gap-2"><span>{o.subject}</span><span className="text-muted">{o.channel} · {o.status}{o.error ? ` (${o.error.slice(0, 60)})` : ""}</span></li>)}</ul></details>
+        </Panel>
+        <Panel title="Online booking on the live site">
+          <p className={`text-sm font-semibold ${closedBecause.length ? "text-amber-800" : "text-emerald-700"}`} data-testid="booking-status">{closedBecause.length ? "Closed: guests see “Request a quote” and send an inquiry instead" : "Open: guests can send booking requests (you still approve each one unless instant approval is on)"}</p>
+          {closedBecause.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-muted">{closedBecause.map((x) => <li key={x}>{x}</li>)}</ul>}
+          <p className="mt-2 text-xs text-muted">Turn online booking on or off with the first switch under “Booking rules” below. Each RV must also be marked as verified in Fleet. The private preview always accepts test requests.</p>
         </Panel>
         <Panel title="Business details">
           <form action={saveBusiness} className="grid gap-4 sm:grid-cols-2">
@@ -57,6 +65,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <form action={saveBooking} className="grid gap-4 sm:grid-cols-2">
             <Field label="Hold requested dates for (hours)" name="holdHours" type="number" defaultValue={bk.holdHours} />
             <Field label="Time to pay after approval (hours)" name="paymentWindowHours" type="number" defaultValue={bk.paymentWindowHours} />
+            <div className="sm:col-span-2"><Check name="directBookingEnabled" label="Accept online booking requests" defaultChecked={bk.directBookingEnabled} hint="Off = the website takes inquiries only. Live payments additionally need your separate go-ahead." /></div>
             <div className="sm:col-span-2"><Check name="autoConfirm" label="Instant approval (skip owner review)" defaultChecked={bk.autoConfirm} hint="Off = you approve every request (recommended at launch)" /></div>
             <Field label="Minimum driver age" name="minDriverAge" type="number" defaultValue={bk.minDriverAge ?? ""} hint="Leave empty until decided — nothing is shown to customers until you set it." />
             <Field label="Pickup window" name="pickupWindow" defaultValue={bk.pickupWindow} placeholder="e.g. 2–5 pm" /><Field label="Return window" name="returnWindow" defaultValue={bk.returnWindow} placeholder="e.g. by 11 am" />
@@ -68,6 +77,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="Collect deposit (days before pickup)" name="depositCollectDaysBefore" type="number" defaultValue={s.payment.depositCollectDaysBefore} />
             <Field label="Cancellation refund tiers" name="tiers" textarea rows={4} defaultValue={bk.cancellationTiers.map((t) => `${t.daysBefore}: ${t.refundBps / 100}%`).join("\n")} hint="'30: 100%' = cancelled 30+ days before pickup gets 100% of rental payments back" />
             <Field label="Cancellation policy text (optional — overrides the tier summary)" name="cancellationPolicyText" textarea rows={4} defaultValue={bk.cancellationPolicyText} />
+            <div className="sm:col-span-2"><Field label="Fuel & propane return rule" name="fuelPolicyText" textarea rows={2} defaultValue={bk.fuelPolicyText} hint="Shown on each RV page once you approve the policies." /></div>
             <Field label="Site announcement bar" name="announcement" defaultValue={s.site.announcement} placeholder="e.g. Now booking summer 2027!" />
             <div className="sm:col-span-2"><Check name="generatorClaimConfirmed" label="Show generator allowance in quotes (confirm generator policy first)" defaultChecked={s.site.generatorClaimConfirmed} />
               <Check name="policiesApproved" label="I approve these booking, deposit and cancellation policies" defaultChecked={bk.policiesApproved} /></div>

@@ -111,6 +111,8 @@ The Stripe-shaped tests cover:
 
 ## 3. What I need from you
 
+> **Superseded 2026-12-05:** the consolidated, current owner list is **OWNER-CHECKLIST.md**. Draft defaults from Assignment #005 are now filled in the dashboard as unapproved drafts.
+
 ### A. Business decisions (one batch; nothing seeded will be copied into production)
 1. **Nightly rate**, and any weekend, seasonal or holiday rates. Is $299/night correct? (It came from the marketplace listing and is unconfirmed.)
 2. **Minimum nights** (currently 2) and **mileage**: is it 300 miles/night included, then $0.45/mile? Also the generator allowance, if any.

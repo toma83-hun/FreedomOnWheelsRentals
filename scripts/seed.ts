@@ -48,7 +48,7 @@ async function main() {
        VALUES ('2020-fleetwood-fortis-33hb', 'Fleetwood Fortis 33HB', 2020, 'Fleetwood', 'Fortis 33HB', 'Class A motorhome', 35, 6,
          'Off-grid luxury: Starlink, big solar and dual 3,000-watt inverters',
          $1, $2, $3, '[]'::jsonb, '{"petsAllowed": null, "smokingAllowed": false}'::jsonb,
-         true, false, $4, 1, 29900, NULL, 2, 0, 100, 45, NULL, 0, 0,
+         true, false, $4, 1, 29900, NULL, 2, 0, 100, 45, NULL, 0, 100000,
          'Fleetwood Fortis 33HB Class A RV Rental in San Diego | Starlink & Solar',
          'Rent a 2020 Fleetwood Fortis 33HB Class A motorhome direct from the owner in San Marcos, CA. King bed, 1.5 baths, washer/dryer, Starlink, solar and dual Victron inverters.')
        RETURNING id`,
@@ -88,8 +88,9 @@ A king-size bed, one full and one half bathroom, a washer and dryer, two slide-o
     await c.query(`INSERT INTO fees (code, name, calc, amount_cents, applies, taxable, is_active, sort_order, description) VALUES
       ('cleaning','Cleaning fee','flat',0,'always',true,false,1,'Set amount in Admin → Pricing'),
       ('preparation','Preparation fee','flat',0,'always',true,false,2,'Set amount in Admin → Pricing'),
-      ('pet','Pet fee','flat',0,'pets',true,false,3,'Applies when the guest brings pets'),
-      ('delivery','Delivery fee','per_mile',0,'delivery',true,false,4,'Charged per delivery mile')`);
+      ('pet','Pet fee','per_night',3000,'pets',true,true,3,'DRAFT (proposed, not approved): per night when the guest brings pets'),
+      ('delivery','Delivery fee','per_mile',0,'delivery',true,false,4,'Charged per delivery mile'),
+      ('dump','Tank dumping fee','flat',10000,'optional',true,true,5,'DRAFT (proposed, not approved): charged after the trip only if the tanks come back full')`);
   }
   const taxCount = await one<{ n: number }>("SELECT count(*)::int n FROM taxes");
   if (!taxCount?.n) await c.query("INSERT INTO taxes(name, rate_bps, is_active) VALUES ('Sales tax (rate to be confirmed by owner/accountant)', 0, false)");

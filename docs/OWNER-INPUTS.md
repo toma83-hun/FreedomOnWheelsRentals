@@ -1,3 +1,5 @@
+> **Superseded 2026-12-05:** the single current list of owner actions is **OWNER-CHECKLIST.md**. This file is kept as technical background.
+
 # Owner inputs needed (one consolidated list)
 
 Nothing below has been purchased, created or activated. Each item says **where it goes**.

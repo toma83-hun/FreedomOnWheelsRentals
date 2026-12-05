@@ -28,6 +28,7 @@ export const saveBooking = adminAction(async (admin, fd) => {
     requireDriversLicense: bool(fd, "requireDriversLicense"), requireInsuranceProof: bool(fd, "requireInsuranceProof"), insuranceRequirementText: str(fd, "insuranceRequirementText", 2000),
     minDriverAge: int(fd, "minDriverAge") ?? null, pickupWindow: str(fd, "pickupWindow", 100), returnWindow: str(fd, "returnWindow", 100),
     cancellationTiers: tiers, cancellationPolicyText: str(fd, "cancellationPolicyText", 3000), policiesApproved: bool(fd, "policiesApproved"),
+    directBookingEnabled: bool(fd, "directBookingEnabled"), fuelPolicyText: str(fd, "fuelPolicyText", 1000),
   });
   await saveSettings("payment", { depositMethod: (["authorization", "charge_and_refund", "manual"].includes(str(fd, "depositMethod")) ? str(fd, "depositMethod") : "authorization") as "authorization", depositCollectDaysBefore: int(fd, "depositCollectDaysBefore") ?? 1, depositReleaseDaysAfter: int(fd, "depositReleaseDaysAfter") ?? 3 });
   await saveSettings("site", { announcement: str(fd, "announcement", 200), generatorClaimConfirmed: bool(fd, "generatorClaimConfirmed") });
