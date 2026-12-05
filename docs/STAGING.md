@@ -1,26 +1,42 @@
 # Private staging (Google Cloud Run + Neon), $0/month target
 
-A permanent https address for testing on any phone or computer, always private:
-password gate on every page, `SITE_MODE=preview` (not indexable), simulated payments, test accounts only.
+A permanent https address for testing on any phone, always private:
+- a password gate on every page;
+- `SITE_MODE=preview`, so search engines don't index it;
+- simulated payments and test accounts only.
 
-How it works: every push to `main` on GitHub runs `.github/workflows/deploy-staging.yml`. It builds the app,
-applies database migrations, adds test data where missing (never overwrites your edits) and deploys to Cloud Run.
-GitHub proves its identity to Google with a short-lived token that only this repository's `main` branch can get.
-No Google key exists anywhere.
+## How deployment works
+- `deploy/cloudrun/staging-bootstrap.sh` sets everything up in a **new, separate** Google Cloud project, `fow-staging-…`. The owner runs it once in Cloud Shell. It never touches another project, and it doesn't change Cloud Shell's default project.
+- On every push to `main`, `.github/workflows/deploy-staging.yml` first runs the automated tests: type check, lint, and unit and integration tests against PostgreSQL. **Only if they pass** does it build the image, migrate the staging database, add missing test data (existing data is never overwritten) and deploy.
+- The workflow refuses any project that isn't `fow-staging-…`. **There is no production workflow.** Production gets its own project and is deployed by hand (CLOUD-DEPLOYMENT.md), and only after the owner approves in writing.
+- GitHub authenticates with a short-lived token. Only this repository's `main` branch can get one. No Google key exists anywhere, and no credential is stored in GitHub. The repository holds only the project id and number, which aren't secret.
+- The deployer can release new versions, but it **cannot** change who can access the site or alter the budget.
 
-## One-time owner setup
-1. Private GitHub repository connected to Claude (GITHUB-SETUP.md, option A).
-2. Neon: sign up free (no card) and create a project in **US West (Oregon)**. Copy the connection string.
-3. Google Cloud: sign up and finish billing (a card is required by Google; new accounts start on a free trial).
-4. Open Cloud Shell (the `>_` icon at console.cloud.google.com), paste the setup block Claude gives you and press Enter.
-   Paste the Neon string when asked. It ends by printing `STAGING-READY project=… number=…`. Send that line to Claude.
-
-The setup block is `deploy/cloudrun/staging-bootstrap.sh`.
+### If the GitHub repository is empty
+The setup script only needs the repository's name. It trusts that name and creates placeholder services; it doesn't need any code.
+1. Claude pushes the full history to the empty repository. That first push runs the tests. If setup hasn't been done yet, the deploy step just reports "not set up yet".
+2. The owner runs the setup script and sends back the `STAGING-READY` line.
+3. Claude commits the project number, and that push tests and deploys the real site.
 
 ## Spending protection
-- Cloud Run: max 1 instance, scales to zero, CPU billed only during requests.
-- Images: only the 2 newest are kept.
-- Secrets: 1 Secret Manager secret. Files: a private bucket in us-west1, inside the 5 GB free tier (*verify*).
-- Budget: $1 with e-mail alerts. An alert does not stop spending.
-- Neon: free plan with no card, so it suspends instead of charging.
-- Emergency stop: in Cloud Run, select service `fow` → Security → "Require authentication". Or delete the project.
+| Layer | What it does |
+|---|---|
+| Max 1 instance per service | The website and the guard can each run at most 1 container. Set by the setup script and enforced on every deploy |
+| Scale to zero, CPU only during requests | Nothing is billed while no one is using it |
+| Password gate | Without the password, visitors get only a tiny redirect. No pages, photos or downloads are served, which limits traffic charges |
+| CPU quota cap (best effort) | Asks Google to cap Cloud Run CPU in the region at 3 vCPU. This applies even if someone changed the instance limit. The setup line reports `quota=ok` or `quota=none` |
+| $2 budget, e-mail alerts at $0.50 / $1 / $2 | Alerts only |
+| **Automatic lockdown at $2** | The budget's Pub/Sub messages go to a private guard service (`scripts/budget-guard.mjs`). The guard removes public access to the website, so Google rejects requests before any compute runs. Data is kept. Undo: Cloud Run → `fow` → Security → *Allow unauthenticated invocations* |
+| Images | Only the 2 newest are kept (0.5 GB free) |
+| Secrets | One Secret Manager secret |
+| Neon | Free plan with no card: it suspends instead of charging |
+| GitHub Actions | Free plan with no card: a hard stop at 2,000 minutes a month |
+| Manual stop | Delete the project `fow-staging-…` (Google keeps it restorable for 30 days) |
+
+## Costs that are still not hard-capped
+1. **Billing data arrives late.** Google reports costs with a delay of hours, sometimes up to a day, so the lockdown can trigger after the $2 point. During that delay, the realistic worst case is a few dollars: compute is limited to 1 instance per service, and the gate blocks anything large.
+2. **Storage keeps costing while the site is locked.** Locking stops traffic, not stored files. Files beyond 5 GB cost about $0.02/GB a month, and images beyond 0.5 GB about $0.10/GB a month (*verify*). Expected usage is far below both.
+3. **The quota cap may be refused.** If Google doesn't accept it (`quota=none`), the 1-instance limits remain, but a changed workflow could raise them. The lockdown still applies.
+4. **The lockdown covers only the website service.** Anything added to the project later by hand isn't covered.
+5. **Anyone who can push to `main` can change the workflow.** Keep the repository private, with 2-step verification on GitHub.
+6. **New Google accounts start on a free trial.** Usage is covered by trial credits, and Google doesn't charge the card unless the account is upgraded to paid (*verify on the sign-up page*).

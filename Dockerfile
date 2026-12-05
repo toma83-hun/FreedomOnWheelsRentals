@@ -32,7 +32,7 @@ COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
 # Database migrations run from this same image: docker compose run --rm app node scripts/migrate.mjs
 COPY --chown=app:app db/migrations ./db/migrations
-COPY --chown=app:app scripts/migrate.mjs scripts/load-secrets.mjs scripts/start.mjs ./scripts/
+COPY --chown=app:app scripts/migrate.mjs scripts/load-secrets.mjs scripts/start.mjs scripts/budget-guard.mjs ./scripts/
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
