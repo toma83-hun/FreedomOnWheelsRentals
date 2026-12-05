@@ -1,0 +1,97 @@
+# Deploys the PRIVATE STAGING site to Google Cloud Run on every push to main (and on demand).
+# Staging is always password-gated, SITE_MODE=preview, simulated payments and test data: those settings are fixed
+# here as plain environment variables, which win over anything in the secrets file.
+# Does nothing until deploy/staging.env holds the project number (written after the owner runs
+# deploy/cloudrun/staging-bootstrap.sh). Authenticates with GitHub's OIDC token: no Google keys are stored anywhere.
+# Cost: ~6-10 Actions minutes per deploy (2,000 free/month); Cloud Run, Artifact Registry and Secret Manager free tiers.
+name: deploy-staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: cfg
+        name: Read staging settings
+        run: |
+          set -a; . deploy/staging.env; set +a
+          if [ -z "${GCP_PROJECT_NUMBER:-}" ]; then
+            echo "::notice::Staging is not set up yet (deploy/staging.env has no project number). Nothing deployed."
+            echo "ready=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          for k in GCP_PROJECT GCP_PROJECT_NUMBER GCP_REGION SERVICE; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
+          echo "APP_URL=https://$SERVICE-$GCP_PROJECT_NUMBER.$GCP_REGION.run.app" >> "$GITHUB_ENV"
+          echo "IMAGE=$GCP_REGION-docker.pkg.dev/$GCP_PROJECT/fow/app:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ env.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: fow-deployer@${{ env.GCP_PROJECT }}.iam.gserviceaccount.com
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        uses: docker/setup-buildx-action@v3
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        name: Build and push the image
+        run: |
+          gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+          docker buildx build --platform linux/amd64 --target runner -t "$IMAGE" \
+            --cache-from type=gha --cache-to type=gha,mode=max --push .
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        name: Migrate the staging database and add test data (safe to repeat)
+        env:
+          SITE_MODE: preview
+        run: |
+          umask 077
+          gcloud secrets versions access latest --secret fow-app-env --project "$GCP_PROJECT" > "$RUNNER_TEMP/app.env"
+          npm ci
+          ENV_FILE="$RUNNER_TEMP/app.env" node scripts/migrate.mjs
+          ENV_FILE="$RUNNER_TEMP/app.env" npx tsx scripts/seed.ts
+          rm -f "$RUNNER_TEMP/app.env"
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        name: Deploy to Cloud Run (private staging)
+        run: |
+          gcloud run deploy "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" --image "$IMAGE" \
+            --service-account "fow-runtime@$GCP_PROJECT.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --min-instances 0 --max-instances 1 \
+            --concurrency 40 --cpu 1 --memory 512Mi --timeout 60 \
+            --cpu-throttling --no-cpu-boost --execution-environment gen2 \
+            --set-secrets "/secrets/app.env=fow-app-env:latest" \
+            --set-env-vars "^|^SECRETS_FILE=/secrets/app.env|APP_URL=$APP_URL|SITE_MODE=preview|PAYMENTS_MODE=simulated|ALLOW_LIVE_PAYMENTS=no|STORAGE_DRIVER=s3|NODE_OPTIONS=--max-old-space-size=256|MALLOC_ARENA_MAX=2|DB_POOL_MAX=3"
+          echo "::notice::Staging deployed: $APP_URL"
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        name: Smoke test (the password page must answer, everything else must be gated)
+        run: |
+          for i in 1 2 3 4 5 6; do code=$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/") && [ "$code" != 000 ] && break; sleep 5; done
+          echo "GET / -> $code"
+          case "$code" in 302|303|307|401) echo "gated as expected";; *) echo "::error::Expected the password gate, got $code"; exit 1;; esac

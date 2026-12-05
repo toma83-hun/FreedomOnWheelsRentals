@@ -28,6 +28,8 @@ concurrency:
 
 jobs:
   backup:
+    # Skips (instead of failing every night) until the backup remote has been configured.
+    if: vars.BACKUP_REMOTE != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
