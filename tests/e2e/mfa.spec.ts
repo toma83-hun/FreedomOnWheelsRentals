@@ -13,6 +13,7 @@ async function freshCode(secret: string, after: number) {
 test("owner two-step verification: enrol, then sign-in requires a valid code", async ({ page, isMobile }) => {
   test.setTimeout(120_000);
   test.skip(isMobile, "Runs once.");
+  test.skip(!!process.env.E2E_BASE_URL, "Needs its test admin created in the local database.");
   const signIn = async () => {
     await page.goto("/login");
     await page.fill("#email", ADMIN.email);

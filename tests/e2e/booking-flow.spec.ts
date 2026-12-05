@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { newContext } from "./gate";
 
 const GUEST = { email: "guest@example.test", password: "Preview-Guest-2026!" };
 const OWNER = { email: "owner@example.test", password: "Preview-Owner-2026!" };
@@ -50,7 +51,7 @@ test.describe("access control", () => {
 test("request → approve → pay (simulated) → upload → sign → refund", async ({ browser, isMobile }) => {
   test.skip(isMobile, "Full flow runs once (desktop); mobile project covers layout via other tests.");
   const files = fixtures();
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await (await newContext(browser)).newPage();
   await login(guest, GUEST);
   // Earlier runs leave bookings behind in the dev database, so try a few random date ranges.
   let start = "";
@@ -73,7 +74,7 @@ test("request → approve → pay (simulated) → upload → sign → refund", a
   expect(JSON.stringify(avail)).toContain(start);
 
   // Another customer cannot see this booking.
-  const other = await (await browser.newContext()).newPage();
+  const other = await (await newContext(browser)).newPage();
   await other.goto("/register");
   await other.fill("#name", "Second Tester"); await other.fill("#email", `tester+${Date.now()}@example.test`); await other.fill("#password", "Another-Test-Pass-1");
   await other.check("input[name=terms]");
@@ -82,7 +83,7 @@ test("request → approve → pay (simulated) → upload → sign → refund", a
   expect(resp?.status()).toBe(404);
 
   // Owner approves.
-  const owner = await (await browser.newContext()).newPage();
+  const owner = await (await newContext(browser)).newPage();
   await login(owner, OWNER);
   await owner.goto(`/admin/bookings/${bookingId}`);
   await owner.click('button:has-text("Approve request")');
