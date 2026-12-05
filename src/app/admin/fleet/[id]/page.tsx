@@ -56,7 +56,7 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
             <Field label="Extra generator hour ($)" name="extra_generator" type="number" step="0.01" defaultValue={dollars(v.extra_generator_hour_cents)} />
             <div><label className="label" htmlFor="owner_id">Vehicle owner</label><select className="input" id="owner_id" name="owner_id" defaultValue={v.owner_id ?? ""}>{owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.owner_share_bps / 100}% owner share)</option>)}</select></div>
           </div>
-          <p className="mt-3 text-xs text-muted">Seasonal, weekend, holiday and event rates, fees, extras and promo codes are managed under <Link className="underline" href="/admin/pricing">Pricing</Link>.</p>
+          <p className="mt-3 text-xs text-muted">Seasonal, weekend, holiday and event rates, fees and extras are managed under <Link className="underline" href="/admin/pricing">Pricing</Link>.</p>
         </Panel>
         <Panel title="Marketplace ratings & reviews">
           <p className="mb-3 text-sm text-muted">Shown as plain text, e.g. &ldquo;4.95 out of 5 from 20 reviews by guests who booked this RV on Outdoorsy&rdquo;. No link or logo. Copy the numbers exactly as the marketplace shows them; clear a score to hide that row.</p>

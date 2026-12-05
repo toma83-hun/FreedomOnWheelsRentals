@@ -25,7 +25,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
   const s = await getSettings();
   const extras = parseExtras(sp.extras);
   const blocked = (await liveBookingBlockers(v)).length > 0;
-  const quote = await buildQuote(v, { start: sp.start ?? "", end: sp.end ?? "", pets: sp.pets === "1", extras, promoCode: sp.promo || null }, user.id);
+  const quote = await buildQuote(v, { start: sp.start ?? "", end: sp.end ?? "", pets: sp.pets === "1", extras, promoCode: null }, user.id);
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Link href={`/rvs/${slug}`} className="text-sm text-forest-800 underline">← Back to {v.name}</Link>
@@ -37,7 +37,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
           ) : !quote.ok ? (
             <div className="card p-6"><p className="font-semibold text-red-800">We can't create a request for these dates:</p><ul className="mt-2 list-disc pl-5 text-sm text-red-800">{quote.errors.map((e) => <li key={e}>{e}</li>)}</ul><Link className="btn btn-ghost mt-4" href={`/rvs/${slug}#book`}>Choose different dates</Link></div>
           ) : (
-            <RequestForm vehicleId={v.id} expectedTotalCents={quote.totalCents} start={quote.start} end={quote.end} pets={sp.pets === "1"} extras={extras} promo={sp.promo ?? ""} user={{ name: user.name, phone: user.phone ?? "" }}
+            <RequestForm vehicleId={v.id} expectedTotalCents={quote.totalCents} start={quote.start} end={quote.end} pets={sp.pets === "1"} extras={extras} promo="" user={{ name: user.name, phone: user.phone ?? "" }}
               holdHours={s.booking.holdHours} autoConfirm={s.booking.autoConfirm} />
           )}
         </div>
@@ -51,7 +51,6 @@ export default async function Book({ params, searchParams }: { params: Promise<{
             balanceDue={quote.balanceDueDate ? prettyDate(quote.balanceDueDate) : null} payInFull={quote.payInFull} depositText={depositLabel(quote.depositCents, s.site.pricingConfirmed, (c) => usd(c))} />}
           {!s.site.pricingConfirmed && <p className="mt-2 text-xs text-amber-800">Preview pricing: rates are not yet confirmed by the owner.</p>}
           <div className="mt-4 border-t border-sand-200 pt-4"><CancellationTerms compact tiers={s.booking.cancellationTiers} text={s.booking.cancellationPolicyText} approved={s.booking.policiesApproved} /></div>
-          {quote.promoError && sp.promo && <p className="mt-2 text-xs text-red-700">{quote.promoError}</p>}
         </aside>
       </div>
     </div>

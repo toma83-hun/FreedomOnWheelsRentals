@@ -2,9 +2,9 @@ import { requireAdmin } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { usd } from "@/lib/money";
-import type { Extra, Fee, Promo, RateRule, Tax } from "@/lib/pricing";
+import type { Extra, Fee, RateRule, Tax } from "@/lib/pricing";
 import { AdminPage, Check, Field, Panel, Submit, dollars } from "../_ui";
-import { saveRule, saveFee, saveExtra, saveTax, savePromo, deleteRow, savePolicy } from "./actions";
+import { saveRule, saveFee, saveExtra, saveTax, deleteRow, savePolicy } from "./actions";
 
 export const metadata = { title: "Pricing" };
 
@@ -18,11 +18,10 @@ function Del({ type, id }: { type: string; id: string }) {
 export default async function Pricing({ searchParams }: { searchParams: Promise<{ msg?: string; err?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
-  const [s, vehicles, rules, fees, extras, taxes, promos] = await Promise.all([
+  const [s, vehicles, rules, fees, extras, taxes] = await Promise.all([
     getSettings(), q<{ id: string; name: string; base_nightly_cents: number }>("SELECT id, name, base_nightly_cents FROM vehicles ORDER BY sort_order"),
     q<RateRule>("SELECT * FROM rate_rules ORDER BY start_date"), q<Fee & { description: string | null }>("SELECT * FROM fees ORDER BY sort_order, name"),
     q<Extra & { description: string | null }>("SELECT * FROM extras ORDER BY sort_order, name"), q<Tax>("SELECT * FROM taxes ORDER BY name"),
-    q<Promo & { description: string | null }>("SELECT * FROM promo_codes ORDER BY is_active DESC, code"),
   ]);
   const vname = (id: string | null) => (id ? vehicles.find((v) => v.id === id)?.name ?? "?" : "All RVs");
   return (
@@ -75,12 +74,6 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           <details className="mt-3"><summary className="btn btn-ghost cursor-pointer list-none">+ Add tax</summary><form action={saveTax} className="mt-3 grid items-end gap-2 sm:grid-cols-[1fr_120px_auto_auto]"><Field label="Name" name="name" /><Field label="Rate %" name="rate" type="number" step="0.001" /><Check name="is_active" label="Active" /><Submit small>Add</Submit></form></details>
         </Panel>
 
-        <Panel title="Promo codes">
-          <ul className="space-y-3">{promos.map((p) => (
-            <li key={p.id}><details className="rounded-xl border border-sand-200 p-3"><summary className="flex cursor-pointer justify-between text-sm"><span><strong>{p.code}</strong> · {p.kind === "percent" ? `${p.amount / 100}%` : usd(p.amount)} off</span><span>{p.redemptions}{p.max_redemptions ? `/${p.max_redemptions}` : ""} used{!p.is_active && " · inactive"}</span></summary>
-              <PromoForm vehicles={vehicles} p={p} /><div className="mt-2"><Del type="promo" id={p.id} /></div></details></li>))}</ul>
-          <details className="mt-4"><summary className="btn btn-ghost cursor-pointer list-none">+ Add promo code</summary><PromoForm vehicles={vehicles} /></details>
-        </Panel>
       </div>
     </AdminPage>
   );
@@ -126,19 +119,6 @@ function ExtraForm({ vehicles, x }: { vehicles: { id: string; name: string }[]; 
       <Field label="Price ($)" name="amount" type="number" step="0.01" defaultValue={dollars(x?.amount_cents)} /><Field label="Max quantity" name="max_qty" type="number" defaultValue={x?.max_qty ?? 1} />
       <Field label="Description" name="description" defaultValue={x?.description} />
       <div><Check name="taxable" label="Taxable" defaultChecked={x?.taxable ?? true} /><Check name="is_active" label="Active" defaultChecked={x?.is_active ?? true} /></div><div><Submit small>Save extra</Submit></div>
-    </form>
-  );
-}
-function PromoForm({ vehicles, p }: { vehicles: { id: string; name: string }[]; p?: Promo & { description: string | null } }) {
-  return (
-    <form action={savePromo} className="mt-3 grid gap-3 sm:grid-cols-3">
-      <input type="hidden" name="pid" value={p?.id ?? ""} />
-      <Field label="Code" name="code" defaultValue={p?.code} required /><div><label className="label">Type</label><select className="input" name="kind" defaultValue={p?.kind ?? "percent"}><option value="percent">Percent off rental</option><option value="fixed">Fixed $ off</option></select></div>
-      <Field label="Amount (% or $)" name="amount" type="number" step="0.01" defaultValue={p ? (p.kind === "percent" ? p.amount / 100 : dollars(p.amount)) : ""} />
-      <Field label="Valid from (pickup)" name="valid_from" type="date" defaultValue={p?.valid_from} /><Field label="Valid to (pickup)" name="valid_to" type="date" defaultValue={p?.valid_to} />
-      <Field label="Min nights" name="min_nights" type="number" defaultValue={p?.min_nights} /><Field label="Max uses" name="max_redemptions" type="number" defaultValue={p?.max_redemptions} />
-      <VehicleSelect vehicles={vehicles} value={p?.vehicle_id} /><Field label="Description" name="description" defaultValue={p?.description} />
-      <Check name="is_active" label="Active" defaultChecked={p?.is_active ?? true} /><div><Submit small>Save code</Submit></div>
     </form>
   );
 }

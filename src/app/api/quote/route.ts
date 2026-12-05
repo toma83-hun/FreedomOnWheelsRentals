@@ -26,6 +26,6 @@ export async function POST(req: Request) {
   // Live site: no prices are published until the owner has confirmed pricing, policies and the agreement.
   if ((await liveBookingBlockers(v)).length) return json({ quote: null, closed: true });
   const user = await getUser();
-  const quote = await buildQuote(v, parsed.data, user?.id);
+  const quote = await buildQuote(v, { ...parsed.data, promoCode: null }, user?.id); // promo codes are switched off
   return json({ quote });
 }

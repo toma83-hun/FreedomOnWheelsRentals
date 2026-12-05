@@ -30,12 +30,11 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   const [end, setEnd] = useState<string | null>(initialEnd ?? null);
   const [pets, setPets] = useState(false);
   const [selExtras, setSelExtras] = useState<Record<string, number>>({});
-  const [promo, setPromo] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
   const trackedRange = useRef<string | null>(null);
 
-  // First-party, cookieless funnel event: once per quoted date range (not on every extras/promo change).
+  // First-party, cookieless funnel event: once per quoted date range (not on every extras change).
   function beacon(name: "quote_started" | "request_started") {
     try {
       const body = JSON.stringify({ name, path: window.location.pathname });
@@ -78,14 +77,14 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
     setLoading(true);
     fetch("/api/quote", {
       method: "POST", headers: { "content-type": "application/json" }, signal: ctrl.signal,
-      body: JSON.stringify({ vehicle: slug, start, end, pets, extras: Object.entries(selExtras).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty })), promoCode: promo || null }),
+      body: JSON.stringify({ vehicle: slug, start, end, pets, extras: Object.entries(selExtras).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty })) }),
     }).then((r) => r.json()).then((d) => {
       setQuote(d.quote ?? null);
       const range = `${start}|${end}`;
       if (d.quote && trackedRange.current !== range) { trackedRange.current = range; beacon("quote_started"); }
     }).catch(() => {}).finally(() => setLoading(false));
     return () => ctrl.abort();
-  }, [start, end, pets, selExtras, promo, slug, bookingOpen]);
+  }, [start, end, pets, selExtras, slug, bookingOpen]);
 
   const days = useMemo(() => {
     const first = month.getUTCDay();
@@ -98,7 +97,6 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   if (start) params.set("start", start);
   if (end) params.set("end", end);
   if (pets) params.set("pets", "1");
-  if (promo) params.set("promo", promo);
   const ex = Object.entries(selExtras).filter(([, q]) => q > 0).map(([id, q]) => `${id}:${q}`).join(",");
   if (ex) params.set("extras", ex);
 
@@ -163,10 +161,6 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
           </ul>
         </fieldset>
       )}
-      <details className="mt-4 text-sm">
-        <summary className="cursor-pointer font-medium text-forest-800">Have a promo code?</summary>
-        <input className="input mt-2" value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase().slice(0, 40))} placeholder="Enter code" aria-label="Promo code" />
-      </details>
 
       {loading && <p className="mt-4 text-sm text-muted" aria-live="polite">Calculating…</p>}
       {!bookingOpen && (
@@ -179,7 +173,6 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
       {bookingOpen && quote && !loading && (
         <div className="mt-5 border-t border-sand-200 pt-4" aria-live="polite">
           {quote.errors.length > 0 && <ul className="mb-3 space-y-1 text-sm text-red-700">{quote.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-          {quote.promoError && promo && <p className="mb-2 text-sm text-red-700">{quote.promoError}</p>}
           <table className="w-full text-sm">
             <caption className="sr-only">Itemized quote</caption>
             <tbody>
