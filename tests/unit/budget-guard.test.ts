@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { overBudget, parsePush, withoutPublicAccess, createServer } from "../../scripts/budget-guard.mjs";
+import { overBudget, parsePush, withoutPublicAccess, createServer, messageSource } from "../../scripts/budget-guard.mjs";
 
 const push = (o: unknown) => JSON.stringify({ message: { data: Buffer.from(JSON.stringify(o)).toString("base64") } });
 
@@ -18,6 +18,13 @@ describe("budget guard decisions", () => {
     expect(parsePush(push({ costAmount: 1, budgetAmount: 2 }))).toEqual({ costAmount: 1, budgetAmount: 2 });
     expect(parsePush("not json")).toBeNull();
     expect(parsePush(JSON.stringify({ message: {} }))).toBeNull();
+  });
+  it("tells genuine Cloud Billing messages from drills", () => {
+    const m = (attributes: Record<string, string>) => JSON.stringify({ message: { data: "e30=", attributes } });
+    expect(messageSource(m({ billingAccountId: "000000-AAAAAA-BBBBBB", budgetId: "b1", schemaVersion: "1.0" }))).toBe("cloud-billing");
+    expect(messageSource(m({ drill: "true" }))).toBe("drill");
+    expect(messageSource(m({}))).toBe("unknown");
+    expect(messageSource("junk")).toBe("unknown");
   });
   it("removes only public invokers", () => {
     const { policy, changed } = withoutPublicAccess({ etag: "e1", bindings: [

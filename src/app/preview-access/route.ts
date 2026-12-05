@@ -1,6 +1,6 @@
 /* Password page for the temporary remote preview (see src/lib/preview-gate.ts). Self-contained HTML: no other
  * asset is reachable before the password is entered. */
-import { GATE_COOKIE, GATE_MAX_AGE, gatePassword, gateToken, publicOrigin, safeEqual, safeNext } from "@/lib/preview-gate";
+import { GATE_COOKIE, GATE_MAX_AGE, checkGatePassword, gatePassword, gateToken, publicOrigin, safeNext } from "@/lib/preview-gate";
 import { rateLimit } from "@/lib/ratelimit";
 import { resolveClientIp } from "@/lib/client-ip";
 
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   const ip = resolveClientIp(req.headers);
   const rl = await rateLimit(`preview-gate:${ip}`, 10, 600);
   if (!rl.ok) return new Response(page(next, "Too many attempts. Please wait 10 minutes."), { status: 429, headers: HEADERS });
-  if (!safeEqual(String(form.get("password") ?? ""), password)) {
+  if (!checkGatePassword(String(form.get("password") ?? ""))) {
     await new Promise((r) => setTimeout(r, 400));
     return new Response(page(next, "That password is not correct."), { status: 401, headers: HEADERS });
   }

@@ -50,3 +50,29 @@ describe("remote preview password gate", () => {
     for (const bad of ["//evil.example", "https://evil.example", "/\\evil.example", "", null]) expect(safeNext(bad)).toBe("/");
   });
 });
+
+describe("preview gate with a hashed password (rotation without storing the password)", () => {
+  afterEach(() => { delete process.env.PREVIEW_ACCESS_HASH; delete process.env.PREVIEW_ACCESS_PASSWORD; });
+
+  it("accepts only the right password, and the hash wins over a plain password", async () => {
+    const { hashGatePassword, checkGatePassword, gatePassword } = await import("@/lib/preview-gate");
+    const h = hashGatePassword("New-Rotated-Pass-42");
+    expect(h).toMatch(/^scrypt:[0-9a-f]{32}:[0-9a-f]{64}$/);
+    process.env.PREVIEW_ACCESS_PASSWORD = "old-password-123";
+    process.env.PREVIEW_ACCESS_HASH = h;
+    expect(gatePassword()).toBe(h);
+    expect(checkGatePassword("New-Rotated-Pass-42")).toBe(true);
+    expect(checkGatePassword("old-password-123")).toBe(false);
+    expect(checkGatePassword("")).toBe(false);
+  });
+
+  it("gates requests when only the hash is set, and the cookie is bound to the hash", async () => {
+    const { hashGatePassword } = await import("@/lib/preview-gate");
+    const h = hashGatePassword("New-Rotated-Pass-42");
+    process.env.PREVIEW_ACCESS_HASH = h;
+    expect(proxy(req("/admin")).status).toBe(303);
+    expect(passed(proxy(req("/admin", { cookie: `${GATE_COOKIE}=${gateToken(h)}` })))).toBe(true);
+    process.env.PREVIEW_ACCESS_HASH = hashGatePassword("Another-Pass-77");   // rotation invalidates old cookies
+    expect(proxy(req("/admin", { cookie: `${GATE_COOKIE}=${gateToken(h)}` })).status).toBe(303);
+  });
+});

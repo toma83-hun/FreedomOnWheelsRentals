@@ -20,13 +20,22 @@ export function overBudget(n) {
   return Number.isFinite(cost) && Number.isFinite(budget) && budget > 0 && cost >= budget;
 }
 
-/** Decodes a Pub/Sub push body ({ message: { data: base64 JSON } }). Returns null when it is not a budget message. */
+/** Decodes a Pub/Sub push body ({ message: { data: base64 JSON, attributes } }). Returns null when it is not a budget message. */
 export function parsePush(body) {
   try {
     const data = JSON.parse(body)?.message?.data;
     if (!data) return null;
     return JSON.parse(Buffer.from(data, "base64").toString("utf8"));
   } catch { return null; }
+}
+
+/** Cloud Billing marks its messages with billingAccountId and budgetId attributes; lockdown drills carry drill=true. */
+export function messageSource(body) {
+  try {
+    const a = JSON.parse(body)?.message?.attributes ?? {};
+    if (a.drill === "true") return "drill";
+    return a.budgetId && a.billingAccountId ? "cloud-billing" : "unknown";
+  } catch { return "unknown"; }
 }
 
 /** Policy without public members on roles/run.invoker; `changed` is false when it was already locked. */
@@ -71,6 +80,8 @@ export function createServer() {
     req.on("data", (c) => { body += c; if (body.length > 64 * 1024) req.destroy(); });
     req.on("end", async () => {
       const n = parsePush(body);
+      if (n) console.log(JSON.stringify({ severity: "INFO", message: "budget notification", source: messageSource(body),
+        costAmount: n.costAmount, budgetAmount: n.budgetAmount, currencyCode: n.currencyCode }));
       if (!n || !overBudget(n)) { res.writeHead(204).end(); return; }   // acknowledged, nothing to do
       try {
         const result = await lockdown();

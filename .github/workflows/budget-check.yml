@@ -1,0 +1,39 @@
+# Daily check that Cloud Billing's budget messages still reach the budget guard of the STAGING site.
+# Fails (and GitHub e-mails the repository owner) if none arrived in the last 2 days, which would mean the automatic
+# lockdown can no longer react. Read-only: it changes nothing.
+name: budget-check
+
+on:
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: cfg
+        run: |
+          set -a; . deploy/staging.env; set +a
+          [ -n "${GCP_PROJECT_NUMBER:-}" ] || { echo "ready=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          for k in GCP_PROJECT GCP_PROJECT_NUMBER; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.cfg.outputs.ready == 'yes'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ env.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: fow-deployer@${{ env.GCP_PROJECT }}.iam.gserviceaccount.com
+      - if: steps.cfg.outputs.ready == 'yes'
+        uses: google-github-actions/setup-gcloud@v2
+      - if: steps.cfg.outputs.ready == 'yes'
+        run: |
+          ts=$(gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="fow-guard" AND jsonPayload.message="budget notification" AND jsonPayload.source="cloud-billing"' \
+                 --project "$GCP_PROJECT" --freshness 2d --limit 1 --format 'value(timestamp)')
+          [ -n "$ts" ] || { echo "::error::No Cloud Billing budget message reached the budget guard in 2 days: the automatic lockdown cannot react."; exit 1; }
+          echo "::notice::Budget messages arriving (latest: $ts)."

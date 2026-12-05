@@ -47,7 +47,8 @@ jobs:
             echo "ready=no" >> "$GITHUB_OUTPUT"; exit 0
           fi
           case "$GCP_PROJECT" in fow-staging-*) ;; *) echo "::error::Refusing to deploy to '$GCP_PROJECT': this workflow is for staging projects only."; exit 1;; esac
-          for k in GCP_PROJECT GCP_PROJECT_NUMBER GCP_REGION; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
+          [[ "${PREVIEW_ACCESS_HASH:-}" =~ ^scrypt:[0-9a-f]{32}:[0-9a-f]{64}$ ]] || { echo "::error::PREVIEW_ACCESS_HASH missing: staging must never run without the password gate."; exit 1; }
+          for k in GCP_PROJECT GCP_PROJECT_NUMBER GCP_REGION PREVIEW_ACCESS_HASH; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
           echo "APP_URL=https://fow-$GCP_PROJECT_NUMBER.$GCP_REGION.run.app" >> "$GITHUB_ENV"
           echo "IMAGE=$GCP_REGION-docker.pkg.dev/$GCP_PROJECT/fow/app:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
           echo "ready=yes" >> "$GITHUB_OUTPUT"
@@ -98,7 +99,7 @@ jobs:
             --concurrency 40 --cpu 1 --memory 512Mi --timeout 60 \
             --cpu-throttling --no-cpu-boost --execution-environment gen2 \
             --set-secrets "/secrets/app.env=fow-app-env:latest" \
-            --set-env-vars "^|^SECRETS_FILE=/secrets/app.env|APP_URL=$APP_URL|SITE_MODE=preview|PAYMENTS_MODE=simulated|ALLOW_LIVE_PAYMENTS=no|STORAGE_DRIVER=s3|NODE_OPTIONS=--max-old-space-size=256|MALLOC_ARENA_MAX=2|DB_POOL_MAX=3" \
+            --set-env-vars "^|^SECRETS_FILE=/secrets/app.env|APP_URL=$APP_URL|PREVIEW_ACCESS_HASH=$PREVIEW_ACCESS_HASH|SITE_MODE=preview|PAYMENTS_MODE=simulated|ALLOW_LIVE_PAYMENTS=no|STORAGE_DRIVER=s3|NODE_OPTIONS=--max-old-space-size=256|MALLOC_ARENA_MAX=2|DB_POOL_MAX=3" \
             --quiet
 
       - if: steps.cfg.outputs.ready == 'yes'
@@ -122,3 +123,32 @@ jobs:
           echo "guard GET / (no credentials) -> $guard"
           [ "$guard" = 403 ] || [ "$guard" = 401 ] || { echo "::error::The budget guard must not be public (got $guard)"; exit 1; }
           echo "::notice::Staging deployed: $APP_URL"
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        name: Lockdown drill (a test budget message must take the site offline), then restore access
+        run: |
+          gate() { curl -s -o /dev/null -w '%{http_code}' "$APP_URL/"; }
+          gated() { case "$1" in 302|303|307|308|401) return 0;; *) return 1;; esac; }
+          if [ "$(gate)" = 403 ]; then
+            echo "::error::The site is already offline, possibly a real budget lockdown. It is NOT reopened automatically."; exit 1
+          fi
+          gcloud pubsub topics publish fow-budget --project "$GCP_PROJECT" --attribute drill=true \
+            --message '{"budgetDisplayName":"lockdown drill","costAmount":2.5,"budgetAmount":2,"currencyCode":"USD"}' >/dev/null
+          locked=no
+          for i in $(seq 1 60); do sleep 5; [ "$(gate)" = 403 ] && { locked=yes; break; }; done
+          echo "site offline after drill message: $locked"
+          gcloud run services add-iam-policy-binding fow --project "$GCP_PROJECT" --region "$GCP_REGION" \
+            --member allUsers --role roles/run.invoker --quiet >/dev/null
+          c=000; for i in $(seq 1 60); do c=$(gate); gated "$c" && break; sleep 5; done
+          echo "after restoring access: $c"
+          [ "$locked" = yes ] || { echo "::error::Lockdown drill FAILED: the site did not go offline within 5 minutes."; exit 1; }
+          gated "$c" || { echo "::error::Access was not restored after the drill (got $c)."; exit 1; }
+          echo "::notice::Lockdown drill passed: the budget guard took the site offline, and access was restored."
+
+      - if: steps.cfg.outputs.ready == 'yes'
+        name: Check that genuine Cloud Billing budget messages reach the guard
+        run: |
+          ts=$(gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="fow-guard" AND jsonPayload.message="budget notification" AND jsonPayload.source="cloud-billing"' \
+                 --project "$GCP_PROJECT" --freshness 3d --limit 1 --format 'value(timestamp)')
+          if [ -n "$ts" ]; then echo "::notice::Cloud Billing budget messages are arriving at the guard (latest: $ts)."
+          else echo "::warning::No Cloud Billing budget message has reached the guard yet. Google sends them several times a day; the daily check (budget-check.yml) will confirm."; fi
