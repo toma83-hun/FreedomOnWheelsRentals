@@ -12,6 +12,9 @@ These cover every area you asked for: homepage, fleet overview, Fortis listing, 
 
 Everything was recorded from the real, working site running in preview mode. People, bookings and payments are all TEST data, and payments are simulated.
 
+## 3. Let an outside reviewer open it (temporary, password-protected https)
+See **REMOTE-PREVIEW.md**: double-click `START-REMOTE-PREVIEW.bat`, then send the address and password it shows. Stop with `STOP-PREVIEW.bat`.
+
 ## 2. Use it yourself on your Windows laptop (and your phone)
 **One-time setup (about 10 minutes):**
 1. Install **Docker Desktop for Windows** from docker.com. It is free for small businesses; check its licence terms. Restart if it asks, then open Docker Desktop once and wait until it says it is running.

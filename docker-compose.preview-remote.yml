@@ -1,0 +1,14 @@
+# Add-on for the private preview: a TEMPORARY, password-protected HTTPS address for an external reviewer,
+# through a free Cloudflare "quick tunnel" (no account, no domain, no cost). Started by START-REMOTE-PREVIEW.bat.
+#   - The address is random (https://<words>.trycloudflare.com) and changes every time; it stops working at shutdown.
+#   - Every page needs the preview password (fresh random one per session); all responses say noindex.
+#   - Still test data, preview mode, simulated payments; the app itself stays bound to 127.0.0.1.
+services:
+  app:
+    environment:
+      PREVIEW_ACCESS_PASSWORD: ${PREVIEW_ACCESS_PASSWORD:?the remote preview must have a password}
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--url", "http://app:3000"]
+    depends_on: { app: { condition: service_started } }
+    restart: "no"

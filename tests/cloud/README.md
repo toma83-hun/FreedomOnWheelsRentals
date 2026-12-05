@@ -20,3 +20,11 @@ node tests/cloud/harness.cjs     # all checks; or one of: lock | booking | files
 ```
 
 Results: `test-results/cloud/results.jsonl` (git-ignored). Exit code 0 means every check passed.
+
+## Remote-preview (tunnel + password gate) check
+`tunnel.config.ts` runs the normal E2E suite through an https "tunnel" hostname behind the preview password gate,
+as an outside reviewer would. Start the preview with `PREVIEW_ACCESS_PASSWORD=...` and a local https stand-in on
+127.0.0.1:443 that forwards to the app with the original Host and `X-Forwarded-Proto: https`. Save a storage state that
+holds the gate cookie, then run:
+`TUNNEL_STATE=state.json E2E_BASE_URL=https://abc-def.trycloudflare.com npx playwright test -c tests/cloud/tunnel.config.ts`
+(See docs/REMOTE-PREVIEW.md "How it was verified".)
