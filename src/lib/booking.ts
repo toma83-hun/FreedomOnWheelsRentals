@@ -116,6 +116,9 @@ export async function bookingBlockers(vehicle: Pick<Vehicle, "data_verified">, d
   if (!vehicle.data_verified) out.push("RV details not verified");
   const t = await one<{ n: number }>("SELECT count(*)::int n FROM agreement_templates WHERE status='approved'", [], db);
   if (!t?.n) out.push("no approved rental agreement");
+  const legal = await q<{ key: string }>("SELECT key FROM content_blocks WHERE key IN ('page.policies.approved','page.terms.approved','page.privacy.approved') AND value='yes'", [], db);
+  for (const [k, label] of [["page.policies.approved", "rental policies page not approved"], ["page.terms.approved", "terms page not approved"], ["page.privacy.approved", "privacy policy not approved"]] as const)
+    if (!legal.some((r) => r.key === k)) out.push(label);
   return out;
 }
 export async function liveBookingBlockers(vehicle: Pick<Vehicle, "data_verified">, db: Db = pool): Promise<string[]> {

@@ -52,7 +52,7 @@ async function record(row: { channel: string; audience: string; userId?: string 
   }
 }
 
-async function sendEmail(to: string, m: Msg) {
+async function sendEmail(to: string, m: Msg): Promise<{ status: "sent" | "failed" | "skipped"; error: string | null }> {
   const t = mailer();
   if (!t) return { status: "skipped", error: "No SMTP provider configured (message kept in outbox)" };
   try {
@@ -79,32 +79,71 @@ async function sendPushToUser(userId: string, m: Msg): Promise<number> {
   return delivered;
 }
 
-/** Owner alert: push to every admin device; email fallback when push is unavailable or fails. Deduped by dedupeKey. */
-export async function notifyOwner(m: Msg) {
-  // Reserve the dedupe key first so concurrent callers don't double-send.
-  const marker = await record({ channel: "in_app", audience: "owner", status: "sent", ...m });
-  if (!marker && m.dedupeKey) return;
-  const admins = await q<{ id: string; email: string }>("SELECT id, email FROM users WHERE role='admin' AND deleted_at IS NULL");
-  let pushed = 0;
-  for (const a of admins) pushed += await sendPushToUser(a.id, m);
-  if (pushed > 0) await record({ channel: "push", audience: "owner", status: "sent", ...m, dedupeKey: undefined });
-  else {
+/**
+ * Email outcome as far as this app can know it. "sent" = accepted by the email provider (SMTP 250), which is not
+ * proof of inbox delivery; "failed" = the provider refused or could not be reached; "skipped" = no provider configured.
+ */
+export type Delivery = { status: "sent" | "failed" | "skipped" | "duplicate" | "no_recipient"; error: string | null; notificationId?: string | null };
+
+/**
+ * Owner alert: email to the designated business inbox (OWNER_ALERT_EMAIL, else the first admin) AND push to admin
+ * devices. Email is always attempted so every alert lands in the business inbox. Deduped by dedupeKey. Never throws.
+ */
+export async function notifyOwner(m: Msg): Promise<Delivery> {
+  try {
+    // Reserve the dedupe key first so concurrent callers don't double-send.
+    const marker = await record({ channel: "in_app", audience: "owner", status: "sent", ...m });
+    if (!marker && m.dedupeKey) return { status: "duplicate", error: null };
+    const admins = await q<{ id: string; email: string }>("SELECT id, email FROM users WHERE role='admin' AND deleted_at IS NULL ORDER BY created_at");
+    let pushed = 0;
+    for (const a of admins) pushed += await sendPushToUser(a.id, m).catch(() => 0);
+    if (pushed > 0) await record({ channel: "push", audience: "owner", status: "sent", ...m, dedupeKey: undefined });
     const to = process.env.OWNER_ALERT_EMAIL || admins[0]?.email;
-    if (to) {
-      const r = await sendEmail(to, m);
-      await record({ channel: "email", audience: "owner", to, ...r, ...m, dedupeKey: undefined });
-    }
+    if (!to) return { status: "no_recipient", error: "No owner email address" };
+    const r = await sendEmail(to, m);
+    const row = await record({ channel: "email", audience: "owner", to, ...r, ...m, dedupeKey: undefined });
+    return { ...r, notificationId: row?.id ?? null };
+  } catch (e) {
+    console.error("notifyOwner failed", e);
+    return { status: "failed", error: String((e as Error).message).slice(0, 300) };
   }
 }
 
-export async function notifyCustomer(userId: string | null, m: Msg) {
-  if (!userId) return;
-  const u = await one<{ email: string; deleted_at: string | null }>("SELECT email, deleted_at FROM users WHERE id=$1", [userId]);
-  if (!u || u.deleted_at) return;
-  const marker = await record({ channel: "in_app", audience: "customer", userId, status: "sent", ...m });
-  if (!marker && m.dedupeKey) return;
-  const r = await sendEmail(u.email, m);
-  await record({ channel: "email", audience: "customer", userId, to: u.email, ...r, ...m, dedupeKey: undefined });
-  const pushed = await sendPushToUser(userId, m);
-  if (pushed) await record({ channel: "push", audience: "customer", userId, status: "sent", ...m, dedupeKey: undefined });
+/** Retry a failed or skipped email from the outbox (owner action). Records a new outbox row with the result. */
+export async function resendEmail(notificationId: string): Promise<Delivery> {
+  const n = await one<{ id: string; channel: string; audience: string; user_id: string | null; booking_id: string | null; to_address: string | null; subject: string; body: string; url: string | null; status: string }>(
+    "SELECT id, channel, audience, user_id, booking_id, to_address, subject, body, url, status FROM notifications WHERE id=$1", [notificationId]);
+  if (!n || n.channel !== "email" || !n.to_address) return { status: "no_recipient", error: "Not an email notification" };
+  const m: Msg = { subject: n.subject, body: n.body, url: n.url ?? undefined, bookingId: n.booking_id };
+  const r = await sendEmail(n.to_address, m);
+  const row = await record({ channel: "email", audience: n.audience, userId: n.user_id, to: n.to_address, ...r, ...m });
+  if (r.status === "sent") await q("UPDATE notifications SET error = coalesce(error,'') || ' (resent successfully)' WHERE id=$1", [n.id]);
+  return { ...r, notificationId: row?.id ?? null };
+}
+
+/** Guest message: email + push. Never throws; returns the email outcome so the caller can tell the owner. */
+export async function notifyCustomer(userId: string | null, m: Msg): Promise<Delivery> {
+  try {
+    if (!userId) return { status: "no_recipient", error: "No guest account" };
+    const u = await one<{ email: string; deleted_at: string | null }>("SELECT email, deleted_at FROM users WHERE id=$1", [userId]);
+    if (!u || u.deleted_at) return { status: "no_recipient", error: "Guest account removed" };
+    const marker = await record({ channel: "in_app", audience: "customer", userId, status: "sent", ...m });
+    if (!marker && m.dedupeKey) return { status: "duplicate", error: null };
+    const r = await sendEmail(u.email, m);
+    const row = await record({ channel: "email", audience: "customer", userId, to: u.email, ...r, ...m, dedupeKey: undefined });
+    const pushed = await sendPushToUser(userId, m).catch(() => 0);
+    if (pushed) await record({ channel: "push", audience: "customer", userId, status: "sent", ...m, dedupeKey: undefined });
+    return { ...r, notificationId: row?.id ?? null };
+  } catch (e) {
+    console.error("notifyCustomer failed", e);
+    return { status: "failed", error: String((e as Error).message).slice(0, 300) };
+  }
+}
+
+/** Short owner-facing sentence about an email outcome. */
+export function deliveryNote(d: Delivery, what: string): string {
+  if (d.status === "sent") return `${what} was accepted by the email provider.`;
+  if (d.status === "duplicate") return `${what} had already been sent.`;
+  if (d.status === "skipped") return `${what} was NOT emailed: no email provider is connected. Contact the guest yourself.`;
+  return `${what} was NOT delivered (${d.error ?? d.status}). Contact the guest yourself or retry from the booking page.`;
 }

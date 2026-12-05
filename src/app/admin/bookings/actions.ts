@@ -2,7 +2,7 @@
 import { adminAction, str, cents, date, int, AdminInputError } from "../_lib";
 import { approveBooking, declineBooking, cancelBooking, setBookingStatus, changeBookingDates, createManualBooking } from "@/lib/booking";
 import { refundPayment, recordManualPayment, captureDeposit, releaseDeposit } from "@/lib/payments";
-import { notifyCustomer } from "@/lib/notify";
+import { deliveryNote, notifyCustomer } from "@/lib/notify";
 import { q } from "@/lib/db";
 import { prettyDate } from "@/lib/dates";
 import { usd } from "@/lib/money";
@@ -14,8 +14,17 @@ const opts = { back: backTo, revalidate: ["/admin"] };
 
 export const approve = adminAction(async (admin, fd) => {
   const b = await approveBooking(str(fd, "id"), admin.id);
-  await notifyCustomer(b.customer_id, { subject: `Approved! Confirm your trip — ${b.ref}`, body: `Great news — your request for ${prettyDate(b.start_date)} → ${prettyDate(b.end_date)} is approved. Please pay the reservation payment of ${usd(b.reservation_payment_cents, { cents: true })} to confirm your dates.`, url: `/account/bookings/${b.id}`, bookingId: b.id, dedupeKey: `approved:${b.id}` });
-  return `Approved ${b.ref}. The guest has been asked to pay.`;
+  const full = b.reservation_payment_cents >= b.total_cents;
+  const due = b.payment_due_at ? new Date(b.payment_due_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" }) + " (Pacific)" : null;
+  const d = await notifyCustomer(b.customer_id, {
+    subject: `Approved! Pay to confirm your trip — ${b.ref}`,
+    body: `Great news: your request for ${prettyDate(b.start_date)} → ${prettyDate(b.end_date)} is approved.\n\n` +
+      `${full ? "Rental payment in full" : "Reservation payment"} due now: ${usd(b.reservation_payment_cents, { cents: true })}${due ? `, by ${due}` : ""}.` +
+      `${full ? "" : `\nRemaining balance: ${usd(b.total_cents - b.reservation_payment_cents, { cents: true })}${b.balance_due_date ? `, due ${prettyDate(b.balance_due_date)}` : ""}.`}` +
+      `\n\nUse the button below to review the cancellation terms and pay securely. If the payment isn't made in time, the dates are released.`,
+    url: `/account/bookings/${b.id}`, bookingId: b.id, dedupeKey: `approved:${b.id}`,
+  });
+  return `Approved ${b.ref}. ${deliveryNote(d, "The payment-link email")}`;
 }, opts);
 
 export const decline = adminAction(async (admin, fd) => {

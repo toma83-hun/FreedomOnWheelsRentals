@@ -2,6 +2,8 @@
 
 **Mode: private preview.** Not deployed. Live bookings and live payments are **disabled** and blocked by two software interlocks. All data is test data.
 
+**Launch readiness (Dec 5, 2026):** see [LAUNCH-READINESS.md](LAUNCH-READINESS.md) for the direct-booking release: what changed, test results, the owner decisions and connections still needed, rollback, and the post-launch backlog.
+
 Legend: ✅ built and verified by automated tests · 🟢 built, verified manually or by one-off checks · 🟡 built, but depends on an external service not yet connected · ⬜ not built
 
 ## Scope decisions (owner, Assignment #002)

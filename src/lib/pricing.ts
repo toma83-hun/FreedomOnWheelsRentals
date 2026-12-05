@@ -342,3 +342,29 @@ export function cancellationRefund(paidCents: number, daysUntilPickup: number, t
   const bps = tier?.refundBps ?? 0;
   return { refundCents: Math.round((paidCents * bps) / 10000), tier };
 }
+
+/**
+ * Plain-English lines for the cancellation tiers. Uses the SAME tier semantics as cancellationRefund():
+ * a tier applies when daysUntilPickup >= daysBefore; the highest qualifying tier wins.
+ */
+export function describeCancellationTiers(tiers: { daysBefore: number; refundBps: number }[]): string[] {
+  const sorted = [...tiers].sort((a, b) => b.daysBefore - a.daysBefore);
+  const pct = (bps: number) => (bps >= 10000 ? "a full refund" : bps <= 0 ? "no refund" : `a ${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}% refund`);
+  const out: string[] = [];
+  sorted.forEach((t, i) => {
+    const upper = i === 0 ? null : sorted[i - 1].daysBefore - 1;
+    const when = t.daysBefore === 0
+      ? (upper == null ? "Any time before pickup" : upper === 0 ? "On the day of pickup" : `Less than ${upper + 1} days before pickup`)
+      : upper == null ? `${t.daysBefore} or more days before pickup` : upper === t.daysBefore ? `${t.daysBefore} days before pickup` : `${t.daysBefore}–${upper} days before pickup`;
+    out.push(`${when}: ${pct(t.refundBps)} of rental payments`);
+  });
+  const lowest = sorted[sorted.length - 1];
+  if (lowest && lowest.daysBefore > 0) out.push(`Less than ${lowest.daysBefore} days before pickup: no refund of rental payments`);
+  return out;
+}
+
+/** Customer-facing wording for the refundable security deposit, consistent with the amount stored on the booking. */
+export function depositLabel(depositCents: number, pricingConfirmed: boolean, fmt: (c: number) => string): string {
+  if (depositCents > 0) return fmt(depositCents);
+  return pricingConfirmed ? "None" : "$0 (not yet set by the owner)";
+}

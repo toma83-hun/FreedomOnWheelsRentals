@@ -6,6 +6,8 @@ import { getSettings } from "@/lib/settings";
 import { prettyDate } from "@/lib/dates";
 import { usd } from "@/lib/money";
 import { RequestForm } from "./request-form";
+import { depositLabel } from "@/lib/pricing";
+import { CancellationTerms, PaymentSchedule } from "@/components/payment-terms";
 
 export const metadata = { title: "Request to book", robots: { index: false } };
 
@@ -45,11 +47,10 @@ export default async function Book({ params, searchParams }: { params: Promise<{
           <table className="mt-4 w-full text-sm"><tbody>
             {quote.lines.map((l, i) => <tr key={i} className={l.kind === "discount" ? "text-emerald-700" : ""}><th scope="row" className="py-1 text-left font-normal">{l.label}{l.detail && <span className="block text-xs text-muted">{l.detail}</span>}</th><td className="py-1 text-right align-top tabular-nums">{usd(l.amountCents, { cents: true })}</td></tr>)}
           </tbody><tfoot><tr className="border-t border-sand-200 font-semibold"><th className="pt-2 text-left">Total</th><td className="pt-2 text-right tabular-nums">{usd(quote.totalCents, { cents: true })}</td></tr></tfoot></table>
-          <dl className="mt-4 space-y-1 rounded-xl bg-sand-100 p-3 text-xs">
-            <div className="flex justify-between"><dt>Due when confirmed</dt><dd>{usd(quote.reservationPaymentCents, { cents: true })}</dd></div>
-            {!quote.payInFull && <div className="flex justify-between"><dt>Balance due {quote.balanceDueDate && prettyDate(quote.balanceDueDate)}</dt><dd>{usd(quote.balanceCents, { cents: true })}</dd></div>}
-            <div className="flex justify-between"><dt>Refundable deposit</dt><dd>{quote.depositCents ? usd(quote.depositCents) : "Set by owner"}</dd></div>
-          </dl>
+          {quote.ok && <PaymentSchedule className="mt-4" fmt={(c) => usd(c, { cents: true })} totalCents={quote.totalCents} reservationCents={quote.reservationPaymentCents} balanceCents={quote.balanceCents}
+            balanceDue={quote.balanceDueDate ? prettyDate(quote.balanceDueDate) : null} payInFull={quote.payInFull} depositText={depositLabel(quote.depositCents, s.site.pricingConfirmed, (c) => usd(c))} />}
+          {!s.site.pricingConfirmed && <p className="mt-2 text-xs text-amber-800">Preview pricing: rates are not yet confirmed by the owner.</p>}
+          <div className="mt-4 border-t border-sand-200 pt-4"><CancellationTerms compact tiers={s.booking.cancellationTiers} text={s.booking.cancellationPolicyText} approved={s.booking.policiesApproved} /></div>
           {quote.promoError && sp.promo && <p className="mt-2 text-xs text-red-700">{quote.promoError}</p>}
         </aside>
       </div>

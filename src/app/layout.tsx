@@ -7,7 +7,9 @@ import { PwaRegister } from "@/components/pwa-register";
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap", axes: ["opsz", "SOFT"] });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-export const metadata: Metadata = {
+// Built per request (not at image build time) so the permanent origin from APP_URL and SITE_MODE are always current.
+export function generateMetadata(): Metadata {
+  return {
   metadataBase: new URL(appUrl()),
   title: { default: "FreedomOnWheels Rentals | Luxury RV Rentals in San Diego County", template: "%s | FreedomOnWheels Rentals" },
   description: "Owner-operated luxury Class A motorhome rentals from San Marcos, California. Book direct for transparent pricing — serving San Diego County and Southern California.",
@@ -20,7 +22,8 @@ export const metadata: Metadata = {
     other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
   },
   formatDetection: { telephone: false },
-};
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#1f3a2e",

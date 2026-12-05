@@ -184,9 +184,11 @@ describe("launch interlock", () => {
     await q("UPDATE vehicles SET data_verified = true WHERE id=$1", [vehicleId]);
     await expect(req(guestA, d(250), d(254))).rejects.toThrow(/opens soon/); // still no approved agreement
     await q("INSERT INTO agreement_templates(name, version, body, status) VALUES ('T', 1, 'x', 'approved')");
+    await expect(req(guestA, d(250), d(254))).rejects.toThrow(/opens soon/); // policies/terms/privacy pages still drafts
+    await q("INSERT INTO content_blocks(key, value) VALUES ('page.policies.approved','yes'),('page.terms.approved','yes'),('page.privacy.approved','yes') ON CONFLICT (key) DO UPDATE SET value='yes'");
     await expect(req(guestA, d(250), d(254))).resolves.toBeTruthy();
     process.env.SITE_MODE = "preview";
-    await q("DELETE FROM agreement_templates; DELETE FROM settings; UPDATE vehicles SET data_verified=false");
+    await q("DELETE FROM agreement_templates; DELETE FROM settings; DELETE FROM content_blocks WHERE key LIKE 'page.%.approved'; UPDATE vehicles SET data_verified=false");
   });
 });
 

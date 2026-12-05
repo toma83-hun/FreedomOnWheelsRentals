@@ -7,6 +7,7 @@ import { notifyCustomer, notifyOwner } from "./notify";
 import { audit } from "./audit";
 import { appUrl, siteMode } from "./settings";
 import { usd } from "./money";
+import { PAYMENT_PURPOSE_LABEL } from "./payment-labels";
 
 export type PaymentPurpose = "reservation" | "balance" | "full" | "deposit_hold" | "deposit_charge" | "damage" | "extra_charge" | "manual";
 export type Payment = {
@@ -57,10 +58,7 @@ export async function amountFor(b: Booking, purpose: PaymentPurpose, db: Db = po
   return 0;
 }
 
-const PURPOSE_LABEL: Record<string, string> = {
-  reservation: "Reservation payment", balance: "Remaining balance", full: "Rental payment (paid in full)",
-  deposit_hold: "Refundable security deposit (authorization hold)", deposit_charge: "Refundable security deposit",
-};
+const PURPOSE_LABEL = PAYMENT_PURPOSE_LABEL;
 
 /**
  * Start (or resume) a checkout for a booking. Duplicate prevention:

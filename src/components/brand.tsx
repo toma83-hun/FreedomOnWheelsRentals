@@ -22,7 +22,7 @@ export function Logo({ light = false }: { light?: boolean }) {
     <span className="flex items-center gap-2 sm:gap-2.5">
       <span className="shrink-0"><LogoMark /></span>
       <span className={`min-w-0 leading-none ${light ? "text-sand-50" : "text-forest-900"}`}>
-        <span className="block font-display text-[1rem] font-semibold tracking-tight min-[380px]:text-[1.2rem]">FreedomOnWheels</span>
+        <span className="block font-display text-[1rem] font-semibold tracking-tight min-[400px]:text-[1.2rem]">FreedomOnWheels</span>
         <span className={`block text-[0.62rem] font-semibold uppercase tracking-[0.32em] ${light ? "text-sand-200" : "text-sunset-700"}`}>Rentals</span>
       </span>
     </span>
@@ -76,8 +76,8 @@ export function HeroArt({ className = "" }: { className?: string }) {
   );
 }
 
-/** Shown in place of vehicle photography until owner-authorised photos are uploaded. */
-export function RvPlaceholder({ label = "Owner photos coming soon", className = "" }: { label?: string; className?: string }) {
+/** Brand illustration used where no owner photo exists yet. No "coming soon" text on public pages. */
+export function RvPlaceholder({ label = "", className = "" }: { label?: string; className?: string }) {
   return (
     <div className={`relative flex items-end overflow-hidden bg-gradient-to-br from-forest-800 via-forest-700 to-sunset-600 ${className}`}>
       <svg viewBox="0 0 400 200" className="absolute inset-0 h-full w-full opacity-90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -91,7 +91,7 @@ export function RvPlaceholder({ label = "Owner photos coming soon", className = 
           <circle cx="36" cy="43" r="8" fill="#1b1b1b" /><circle cx="140" cy="43" r="8" fill="#1b1b1b" />
         </g>
       </svg>
-      <span className="relative m-3 rounded-full bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur">{label}</span>
+      {label && <span className="relative m-3 rounded-full bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur">{label}</span>}
     </div>
   );
 }

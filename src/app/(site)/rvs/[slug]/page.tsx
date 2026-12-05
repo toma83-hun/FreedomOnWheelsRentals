@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { RvPlaceholder } from "@/components/brand";
 import { BookingWidget } from "@/components/booking-widget";
 import { Breadcrumbs, JsonLd } from "@/components/ui";
-import { getVehicleBySlug } from "@/lib/booking";
+import { getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
 import { mediaUrl, vehiclePhotos } from "@/lib/content";
 import { q } from "@/lib/db";
 import { renderMarkdown } from "@/lib/markdown";
@@ -34,6 +33,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
     vehiclePhotos([v.id]), getSettings(),
     q<Extra & { description: string | null }>("SELECT * FROM extras WHERE is_active AND (vehicle_id = $1 OR vehicle_id IS NULL) ORDER BY sort_order", [v.id]),
   ]);
+  const blockers = await liveBookingBlockers(v);
   const exterior = photos.filter((p) => p.category === "exterior");
   const interior = photos.filter((p) => p.category !== "exterior");
   const hero = photos[0];
@@ -71,23 +71,30 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
         <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Our RVs", path: "/rvs" }, { name: title }]} />
       </div>
-      {/* Gallery */}
-      <section className="mx-auto mt-5 max-w-7xl px-4 sm:px-6" aria-label="Photos">
-        {photos.length > 0 ? (
-          <div className="grid gap-2 overflow-hidden rounded-[1.5rem] md:grid-cols-4 md:grid-rows-2">
-            <div className="relative aspect-[16/10] md:col-span-2 md:row-span-2 md:aspect-auto">
-              <Image src={mediaUrl(hero.storage_key)} alt={hero.alt} fill priority sizes="(min-width:768px) 50vw, 100vw" className="object-cover" />
+      {/* Gallery: only real photos. With none, the page leads with the title and availability instead of an empty box. */}
+      {photos.length > 0 && (
+        <section className="mx-auto mt-5 max-w-7xl px-4 sm:px-6" aria-label="Photos">
+          <div className="hidden gap-2 overflow-hidden rounded-[1.5rem] md:grid md:grid-cols-4 md:grid-rows-2">
+            <div className={`relative ${photos.length > 1 ? "md:col-span-2 md:row-span-2" : "md:col-span-4 md:row-span-2 aspect-[16/7]"} min-h-[22rem]`}>
+              <Image src={mediaUrl(hero.storage_key)} alt={hero.alt} fill priority fetchPriority="high" sizes="(min-width:768px) 50vw, 100vw" className="object-cover" />
             </div>
             {photos.slice(1, 5).map((p) => (
-              <div key={p.id} className="relative hidden aspect-[4/3] md:block">
+              <div key={p.id} className="relative aspect-[4/3]">
                 <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="25vw" className="object-cover" />
               </div>
             ))}
           </div>
-        ) : (
-          <RvPlaceholder className="aspect-[16/7] w-full rounded-[1.5rem]" label="Authorized owner photos will appear here" />
-        )}
-      </section>
+          {/* Phone: swipeable strip, lead photo first and loaded with priority */}
+          <ul className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Photo gallery, swipe for more">
+            {photos.map((p, i) => (
+              <li key={p.id} className="relative aspect-[4/3] w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl">
+                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill priority={i === 0} sizes="88vw" className="object-cover" />
+                <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white">{i + 1}/{photos.length}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_400px]">
         <article>
@@ -97,10 +104,10 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
           <ul className="mt-6 flex flex-wrap gap-3 text-sm">
             {v.sleeps && <li className="rounded-full bg-sand-100 px-4 py-2 font-medium text-forest-900">Sleeps {v.sleeps}</li>}
             {v.length_ft && <li className="rounded-full bg-sand-100 px-4 py-2 font-medium text-forest-900">~{Number(v.length_ft)} ft</li>}
-            {v.base_nightly_cents > 0 && <li className="rounded-full bg-sand-100 px-4 py-2 font-medium text-forest-900">From {usd(v.base_nightly_cents)}/night</li>}
+            {v.base_nightly_cents > 0 && settings.site.pricingConfirmed && <li className="rounded-full bg-sand-100 px-4 py-2 font-medium text-forest-900">From {usd(v.base_nightly_cents)}/night</li>}
             <li className="rounded-full bg-sand-100 px-4 py-2 font-medium text-forest-900">Pickup in {settings.business.locality}, CA</li>
           </ul>
-          {!v.data_verified && <p className="mt-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">Listing details are being verified by the owner.</p>}
+          <a href="#availability" className="btn btn-primary mt-6 lg:hidden">Check availability</a>
 
           <div className="prose-fow mt-8" dangerouslySetInnerHTML={{ __html: renderMarkdown(v.description) }} />
 
@@ -154,16 +161,16 @@ export default async function VehiclePage({ params }: { params: Promise<{ slug: 
             <h2 id="pol-h" className="text-xl font-semibold text-forest-900">Good to know</h2>
             <ul className="mt-3 space-y-2 text-sm text-forest-900">
               <li>Minimum rental: {v.min_nights} nights.</li>
-              <li>Mileage: {v.included_miles_per_night == null ? "unlimited" : `${v.included_miles_per_night} miles per night included, then ${usd(v.extra_mile_cents, { cents: true })} per mile`}.</li>
+              <li>Mileage: {!settings.site.pricingConfirmed ? "the mileage allowance is confirmed with your quote" : v.included_miles_per_night == null ? "unlimited" : `${v.included_miles_per_night} miles per night included, then ${usd(v.extra_mile_cents, { cents: true })} per mile`}.</li>
               <li>{settings.booking.minDriverAge != null ? `Drivers must be ${settings.booking.minDriverAge}+ with a valid license` : "A valid driver's license is required"}{settings.booking.requireDriversLicense ? " (uploaded before pickup)" : ""}.</li>
               <li>{settings.business.pickupLocationNote}</li>
               <li><Link className="underline" href="/policies">Read full rental policies</Link></li>
             </ul>
           </section>
         </article>
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside id="availability" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <BookingWidget slug={v.slug} minNights={v.min_nights} petsAllowed={(v.rules?.petsAllowed as boolean | null) ?? null} deliveryOffered={false}
-            extras={extras} pricingConfirmed={settings.site.pricingConfirmed} showGenerator={settings.site.generatorClaimConfirmed || v.generator_hours_per_night != null} />
+            extras={extras} pricingConfirmed={settings.site.pricingConfirmed} bookingOpen={blockers.length === 0} showGenerator={settings.site.generatorClaimConfirmed || v.generator_hours_per_night != null} />
         </aside>
       </div>
     </>

@@ -5,7 +5,7 @@ import { usd } from "@/lib/money";
 import type { Vehicle } from "@/lib/booking";
 import { mediaUrl, type Photo } from "@/lib/content";
 
-export function VehicleCard({ v, photo, priority = false }: { v: Vehicle; photo?: Photo; priority?: boolean }) {
+export function VehicleCard({ v, photo, priority = false, showPrice = false }: { v: Vehicle; photo?: Photo; priority?: boolean; showPrice?: boolean }) {
   const highlights = (v.amenities ?? []).slice(0, 4);
   return (
     <article className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-xl">
@@ -14,7 +14,7 @@ export function VehicleCard({ v, photo, priority = false }: { v: Vehicle; photo?
           {photo ? (
             <Image src={mediaUrl(photo.storage_key)} alt={photo.alt} fill sizes="(min-width:1024px) 40vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" priority={priority} unoptimized />
           ) : (
-            <RvPlaceholder className="h-full w-full" />
+            <RvPlaceholder className="h-full w-full" label="" />
           )}
           {v.vehicle_class && <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-forest-900">{v.vehicle_class}</span>}
         </div>
@@ -24,7 +24,7 @@ export function VehicleCard({ v, photo, priority = false }: { v: Vehicle; photo?
               <h3 className="text-2xl font-semibold text-forest-900">{v.year} {v.name}</h3>
               {v.tagline && <p className="mt-1 text-sm text-muted">{v.tagline}</p>}
             </div>
-            {v.base_nightly_cents > 0 && (
+            {showPrice && v.base_nightly_cents > 0 && (
               <p className="shrink-0 text-right">
                 <span className="block text-xs text-muted">from</span>
                 <span className="font-display text-2xl font-semibold text-forest-900">{usd(v.base_nightly_cents)}</span>

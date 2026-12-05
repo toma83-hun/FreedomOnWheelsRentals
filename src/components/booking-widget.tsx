@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { depositLabel } from "@/lib/pricing";
+import { PaymentSchedule } from "./payment-terms";
 
 type QuoteLine = { code: string; label: string; detail?: string; kind: string; amountCents: number };
 type Quote = {
@@ -15,9 +17,9 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 const pretty = (s: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${s}T00:00:00Z`));
 
-export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, extras, pricingConfirmed, showGenerator, initialStart, initialEnd }: {
+export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, extras, pricingConfirmed, showGenerator, initialStart, initialEnd, bookingOpen = true }: {
   slug: string; minNights: number; petsAllowed: boolean | null; deliveryOffered: boolean; extras: Extra[]; pricingConfirmed: boolean; showGenerator: boolean;
-  initialStart?: string; initialEnd?: string;
+  initialStart?: string; initialEnd?: string; bookingOpen?: boolean;
 }) {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)); });
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
@@ -70,7 +72,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   }
 
   useEffect(() => {
-    if (!start || !end) return;
+    if (!start || !end || !bookingOpen) return;
     const ctrl = new AbortController();
     setLoading(true);
     fetch("/api/quote", {
@@ -82,7 +84,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
       if (d.quote && trackedRange.current !== range) { trackedRange.current = range; beacon("quote_started"); }
     }).catch(() => {}).finally(() => setLoading(false));
     return () => ctrl.abort();
-  }, [start, end, pets, selExtras, promo, slug]);
+  }, [start, end, pets, selExtras, promo, slug, bookingOpen]);
 
   const days = useMemo(() => {
     const first = month.getUTCDay();
@@ -166,7 +168,14 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
       </details>
 
       {loading && <p className="mt-4 text-sm text-muted" aria-live="polite">Calculating…</p>}
-      {quote && !loading && (
+      {!bookingOpen && (
+        <div className="mt-5 border-t border-sand-200 pt-4" data-testid="booking-closed">
+          <p className="font-semibold text-forest-900">Request a quote for your dates</p>
+          <p className="mt-1 text-sm text-muted">Online reservations open soon. Send us your dates and we'll reply personally with availability and a full quote. Nothing is reserved or charged.</p>
+          <Link href={`/contact?rv=${encodeURIComponent(slug)}${start ? `&start=${start}` : ""}${end ? `&end=${end}` : ""}`} className="btn btn-primary mt-4 w-full">Ask about {start && end ? "these dates" : "your dates"}</Link>
+        </div>
+      )}
+      {bookingOpen && quote && !loading && (
         <div className="mt-5 border-t border-sand-200 pt-4" aria-live="polite">
           {quote.errors.length > 0 && <ul className="mb-3 space-y-1 text-sm text-red-700">{quote.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
           {quote.promoError && promo && <p className="mb-2 text-sm text-red-700">{quote.promoError}</p>}
@@ -184,10 +193,9 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
               <tr className="border-t border-sand-200 text-base font-semibold"><th scope="row" className="pt-3 text-left">Total ({quote.nights} nights)</th><td className="pt-3 text-right tabular-nums">{money(quote.totalCents)}</td></tr>
             </tfoot>
           </table>
-          <dl className="mt-3 space-y-1 rounded-xl bg-sand-100 p-3 text-xs text-forest-900">
-            <div className="flex justify-between"><dt>{quote.payInFull ? "Due at confirmation (paid in full)" : "Reservation payment at confirmation"}</dt><dd className="tabular-nums">{money(quote.reservationPaymentCents)}</dd></div>
-            {!quote.payInFull && <div className="flex justify-between"><dt>Balance due {quote.balanceDueDate ? pretty(quote.balanceDueDate) : "before pickup"}</dt><dd className="tabular-nums">{money(quote.balanceCents)}</dd></div>}
-            <div className="flex justify-between"><dt>Refundable security deposit</dt><dd className="tabular-nums">{quote.depositCents > 0 ? money(quote.depositCents) : "Set by owner"}</dd></div>
+          {quote.ok && <PaymentSchedule className="mt-3" fmt={money} totalCents={quote.totalCents} reservationCents={quote.reservationPaymentCents} balanceCents={quote.balanceCents}
+            balanceDue={quote.balanceDueDate ? pretty(quote.balanceDueDate) : null} payInFull={quote.payInFull} depositText={depositLabel(quote.depositCents, pricingConfirmed, money)} />}
+          <dl className="mt-2 space-y-1 px-3 text-xs text-forest-900">
             <div className="flex justify-between"><dt>Included miles</dt><dd>{quote.mileage.includedMiles == null ? "Unlimited" : `${quote.mileage.includedMiles} mi, then ${money(quote.mileage.extraMileCents)}/mi`}</dd></div>
             {showGenerator && <div className="flex justify-between"><dt>Generator</dt><dd>{quote.generator.includedHours == null ? "Unlimited" : `${quote.generator.includedHours} hrs included`}</dd></div>}
           </dl>

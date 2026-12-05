@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { buildQuote, getVehicleBySlug } from "@/lib/booking";
+import { buildQuote, getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
 import { getUser } from "@/lib/auth";
 import { json, limited } from "@/lib/http";
 
@@ -23,6 +23,8 @@ export async function POST(req: Request) {
   if (!parsed.success) return json({ error: "Invalid request" }, 400);
   const v = await getVehicleBySlug(parsed.data.vehicle);
   if (!v || !v.is_active) return json({ error: "Not found" }, 404);
+  // Live site: no prices are published until the owner has confirmed pricing, policies and the agreement.
+  if ((await liveBookingBlockers(v)).length) return json({ quote: null, closed: true });
   const user = await getUser();
   const quote = await buildQuote(v, parsed.data, user?.id);
   return json({ quote });

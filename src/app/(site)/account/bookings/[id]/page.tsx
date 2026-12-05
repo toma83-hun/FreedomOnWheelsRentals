@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { paymentLabel } from "@/lib/payment-labels";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { one, q } from "@/lib/db";
@@ -7,7 +8,9 @@ import { listPayments, amountFor } from "@/lib/payments";
 import { prettyDate, todayLA, diffDays, fmtDay } from "@/lib/dates";
 import { usd, bpsToPct } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
-import { cancellationRefund } from "@/lib/pricing";
+import { cancellationRefund, depositLabel } from "@/lib/pricing";
+import { CancellationTerms, PaymentSchedule } from "@/components/payment-terms";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Notice, StatusBadge } from "@/components/ui";
 import { PayButton, CancelForm, UploadForm } from "../../client";
 import { openAgreement } from "../../actions";
@@ -31,6 +34,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const depositDue = ["confirmed"].includes(b.status) && b.deposit_cents > 0 && settings.payment.depositMethod !== "manual" ? await amountFor(b, settings.payment.depositMethod === "authorization" ? "deposit_hold" : "deposit_charge") : 0;
   const daysOut = diffDays(todayLA(), b.start_date);
   const refundPreview = cancellationRefund(paid, daysOut, settings.booking.cancellationTiers);
+  // "Being confirmed" only while a payment the guest just started is still unsettled (e.g. Stripe webhook not yet received).
+  const paymentPending = b.status === "approved" && payments.some((p) => p.status === "pending" && ["reservation", "full"].includes(p.purpose));
   const lines = (b.quote?.lines ?? []) as { label: string; detail?: string; amountCents: number; kind: string }[];
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -39,7 +44,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <p className="mt-1 text-muted">{prettyDate(b.start_date)} → {prettyDate(b.end_date)} · Ref {b.ref}</p>
       <div className="mt-4 space-y-2">
         {sp.requested && <Notice tone="success">Request sent! Your dates are held while we review it. We'll notify you as soon as it's approved.</Notice>}
-        {sp.paid && <Notice tone="success">Thank you — your payment is being confirmed. This page updates automatically once it's processed.</Notice>}
+        {sp.paid && (paymentPending
+          ? <><Notice tone="info">Thank you. We are confirming your payment with the card processor; this page refreshes by itself for about a minute.</Notice><AutoRefresh seconds={4} maxTimes={15} /></>
+          : <Notice tone="success">Payment received. {["confirmed", "in_progress"].includes(b.status) ? "Your booking is confirmed." : ""}</Notice>)}
         {sp.signed && <Notice tone="success">Agreement signed. A copy is available below.</Notice>}
         {sp.cancelled && <Notice tone="warn">Checkout was cancelled. No payment was taken.</Notice>}
       </div>
@@ -52,6 +59,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <section className="card border-2 border-sunset-500 p-6">
               <h2 className="text-xl font-semibold text-forest-900">Approved! Confirm with your reservation payment</h2>
               <p className="mt-2 text-sm text-muted">Pay {usd(b.reservation_payment_cents, { cents: true })} {b.payment_due_at ? `by ${new Date(b.payment_due_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" })}` : ""} to lock in your dates.</p>
+              <PaymentSchedule className="mt-4" fmt={(c) => usd(c, { cents: true })} totalCents={b.total_cents} reservationCents={b.reservation_payment_cents} balanceCents={Math.max(0, b.total_cents - b.reservation_payment_cents)}
+                balanceDue={b.balance_due_date ? prettyDate(b.balance_due_date) : null} payInFull={b.reservation_payment_cents >= b.total_cents} depositText={depositLabel(b.deposit_cents, settings.site.pricingConfirmed, (c) => usd(c))} />
+              <div className="mt-4 rounded-xl border border-sand-200 p-3"><CancellationTerms compact tiers={settings.booking.cancellationTiers} text={settings.booking.cancellationPolicyText} approved={settings.booking.policiesApproved} /></div>
               <div className="mt-4"><PayButton bookingId={b.id} purpose="reservation" label={`Pay ${usd(b.reservation_payment_cents, { cents: true })} securely`} /></div>
             </section>
           )}
@@ -92,7 +102,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           {["requested", "approved", "confirmed"].includes(b.status) && (
             <section className="card p-6">
               <h2 className="text-lg font-semibold text-forest-900">Need to cancel?</h2>
-              {paid > 0 && <p className="mt-1 text-sm text-muted">Under the current policy, cancelling today ({daysOut} days before pickup) would refund about {usd(refundPreview.refundCents, { cents: true })}{refundPreview.tier ? ` (${bpsToPct(refundPreview.tier.refundBps)})` : ""} of {usd(paid, { cents: true })} paid. The owner confirms the final amount.</p>}
+              {paid > 0 && !settings.booking.policiesApproved && <p className="mt-1 text-sm text-muted">The cancellation policy has not been approved yet, so no refund estimate is shown. The owner will confirm any refund of the {usd(paid, { cents: true })} you paid.</p>}
+              {paid > 0 && settings.booking.policiesApproved && <p className="mt-1 text-sm text-muted">Under the cancellation terms below, cancelling today ({daysOut} days before pickup) would refund about {usd(refundPreview.refundCents, { cents: true })}{refundPreview.tier ? ` (${bpsToPct(refundPreview.tier.refundBps)})` : ""} of {usd(paid, { cents: true })} paid. The owner confirms the final amount.</p>}
+              <div className="mt-3 rounded-xl border border-sand-200 p-3"><CancellationTerms compact tiers={settings.booking.cancellationTiers} text={settings.booking.cancellationPolicyText} approved={settings.booking.policiesApproved} /></div>
               <div className="mt-3"><CancelForm bookingId={b.id} /></div>
             </section>
           )}
@@ -105,7 +117,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           </section>
           {payments.length > 0 && (
             <section className="card p-6"><h2 className="text-lg font-semibold text-forest-900">Payment history</h2>
-              <ul className="mt-3 space-y-2 text-sm">{payments.filter((p) => p.status !== "expired").map((p) => <li key={p.id} className="flex items-center justify-between gap-2"><span className="capitalize">{p.purpose.replace("_", " ")}<span className="block text-xs text-muted">{p.paid_at ? fmtDay(p.paid_at) : ""}</span></span><span className="text-right">{usd(p.amount_cents, { cents: true })}<span className="block"><StatusBadge status={p.status} /></span></span></li>)}</ul>
+              <ul className="mt-3 space-y-2 text-sm">{payments.filter((p) => p.status !== "expired").map((p) => <li key={p.id} className="flex items-center justify-between gap-2"><span>{paymentLabel(p.purpose)}<span className="block text-xs text-muted">{p.paid_at ? fmtDay(p.paid_at) : ""}</span></span><span className="text-right">{usd(p.amount_cents, { cents: true })}<span className="block"><StatusBadge status={p.status} /></span></span></li>)}</ul>
             </section>
           )}
           <section className="card p-6 text-sm"><h2 className="text-lg font-semibold text-forest-900">Questions?</h2><p className="mt-2 text-muted">We're here to help with your trip.</p><Link className="btn btn-ghost mt-3" href="/contact">Contact us</Link></section>

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { paymentLabel } from "@/lib/payment-labels";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { one, q } from "@/lib/db";
@@ -10,6 +11,7 @@ import { cancellationRefund } from "@/lib/pricing";
 import { getSettings } from "@/lib/settings";
 import { StatusBadge } from "@/components/ui";
 import { AdminPage, Field, Panel, Submit, dollars } from "../../_ui";
+import { EmailList, EmailStatus, bookingEmails } from "../../_email";
 import { approve, decline, cancel, markStatus, modifyDates, saveNotes, refund, manualPayment, deposit, reviewDocument } from "../actions";
 
 export const metadata = { title: "Booking" };
@@ -22,14 +24,16 @@ export default async function AdminBooking({ params, searchParams }: { params: P
   const b = await one<Booking & { vname: string; name: string | null; email: string | null; phone: string | null; start_odometer: number | null; end_odometer: number | null; start_generator_hours: string | null; end_generator_hours: string | null; included_miles_per_night: number | null; extra_mile_cents: number }>(
     `SELECT b.*, v.name vname, v.included_miles_per_night, v.extra_mile_cents, u.name, u.email, u.phone FROM bookings b JOIN vehicles v ON v.id=b.vehicle_id LEFT JOIN users u ON u.id=b.customer_id WHERE b.id=$1`, [id]);
   if (!b) notFound();
-  const [payments, paid, events, docs, agreement, settings, prior] = await Promise.all([
+  const [payments, paid, events, docs, agreement, settings, prior, emails] = await Promise.all([
     listPayments(id), paidCents(id),
     q<{ type: string; message: string | null; created_at: string }>("SELECT type, message, created_at FROM booking_events WHERE booking_id=$1 ORDER BY created_at DESC", [id]),
     q<{ id: string; kind: string; filename: string; status: string; mime: string }>("SELECT id, kind, filename, status, mime FROM documents WHERE booking_id=$1 ORDER BY created_at DESC", [id]),
     one<{ id: string; status: string; signed_at: string | null; signer_name: string | null }>("SELECT id, status, signed_at, signer_name FROM agreements WHERE booking_id=$1 AND status IN ('pending','signed')", [id]),
     getSettings(),
     b.customer_id ? one<{ n: number }>("SELECT count(*)::int n FROM bookings WHERE customer_id=$1 AND status='completed' AND id<>$2", [b.customer_id, id]) : null,
+    bookingEmails(id),
   ]);
+  const payEmail = emails.find((e) => e.audience === "customer" && e.subject.startsWith("Approved"));
   const balance = Math.max(0, b.total_cents - paid);
   const nights = diffDays(b.start_date, b.end_date);
   const refundHint = cancellationRefund(paid, diffDays(todayLA(), b.start_date), settings.booking.cancellationTiers);
@@ -50,6 +54,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
                   <form action={decline} className="mt-2 space-y-2">{hid}<textarea className="input" name="reason" placeholder="Message to guest (optional)" aria-label="Reason" /><Submit tone="danger" small>Confirm decline</Submit></form></details>
               </div>
               {b.payment_due_at && <p className="mt-3 text-sm text-muted">Payment due by {new Date(b.payment_due_at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })}</p>}
+              {b.status === "approved" && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="payment-email-status">Payment-link email to guest: {payEmail ? <EmailStatus status={payEmail.status} /> : <span className="text-amber-800">no email recorded</span>}{payEmail && payEmail.status !== "sent" && <span className="text-xs text-red-800">Send the guest their booking link yourself, or retry below.</span>}</p>}
             </Panel>
           )}
           {(b.status === "confirmed" || b.status === "in_progress") && (
@@ -69,7 +74,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
             <ul className="mt-4 divide-y divide-sand-100">
               {payments.map((p) => (
                 <li key={p.id} className="py-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium capitalize">{p.purpose.replace("_", " ")} · {p.provider}</span><span className="flex items-center gap-2">{usd(p.amount_cents, { cents: true })}<StatusBadge status={p.status} /></span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{paymentLabel(p.purpose)} · {p.provider}</span><span className="flex items-center gap-2">{usd(p.amount_cents, { cents: true })}<StatusBadge status={p.status} /></span></div>
                   {p.refunded_cents > 0 && <p className="text-xs text-muted">Refunded {usd(p.refunded_cents, { cents: true })}</p>}
                   {p.note && <p className="text-xs text-muted">{p.note}</p>}
                   {["succeeded", "partially_refunded"].includes(p.status) && p.provider !== "cash" && (
@@ -136,6 +141,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
           <Panel title="Private notes">
             <form action={saveNotes} className="space-y-2">{hid}<textarea className="input" name="notes" rows={4} defaultValue={b.internal_notes ?? ""} aria-label="Notes" /><Submit small>Save notes</Submit></form>
           </Panel>
+          <Panel title="Emails"><EmailList rows={emails} back={`/admin/bookings/${b.id}`} /></Panel>
           <Panel title="History">
             <ol className="space-y-2 text-sm">{events.map((e, i) => <li key={i}><span className="font-medium capitalize">{e.type.replace(/_/g, " ")}</span>{e.message && <span className="text-muted"> — {e.message}</span>}<span className="block text-xs text-muted">{new Date(e.created_at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })}</span></li>)}</ol>
           </Panel>

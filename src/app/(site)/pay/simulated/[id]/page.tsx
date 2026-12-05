@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { paymentLabel } from "@/lib/payment-labels";
 import { requireUser } from "@/lib/auth";
 import { one } from "@/lib/db";
 import { usd } from "@/lib/money";
@@ -19,7 +20,7 @@ export default async function SimulatedCheckout({ params }: { params: Promise<{ 
     <div className="mx-auto max-w-md px-4 py-16">
       <div className="card p-8 text-center">
         <p className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">SIMULATED TEST CHECKOUT — no real money</p>
-        <h1 className="mt-6 text-2xl font-semibold text-forest-900">{p.purpose.replace("_", " ")} · {p.ref}</h1>
+        <h1 className="mt-6 text-2xl font-semibold text-forest-900">{paymentLabel(p.purpose)} · {p.ref}</h1>
         <p className="mt-2 font-display text-4xl font-semibold">{usd(p.amount_cents, { cents: true })}</p>
         {p.status === "pending" ? (
           <form action={simulatePay} className="mt-8"><input type="hidden" name="paymentId" value={p.id} /><button className="btn btn-primary w-full">Simulate successful payment</button></form>

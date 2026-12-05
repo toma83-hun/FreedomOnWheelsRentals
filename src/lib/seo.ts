@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import { appUrl, siteMode, type BusinessSettings } from "./settings";
 
+export const BRAND = "FreedomOnWheels Rentals";
+
 export function pageMeta(opts: { title: string; description: string; path: string; image?: string; noindex?: boolean; type?: "website" | "article" }): Metadata {
   const url = `${appUrl()}${opts.path}`;
   const noindex = opts.noindex || siteMode() !== "live";
+  // The layout template appends " | FreedomOnWheels Rentals"; titles that already name the brand are used as-is.
+  const branded = /freedomonwheels/i.test(opts.title);
+  const full = branded ? opts.title : `${opts.title} | ${BRAND}`;
   return {
-    title: opts.title,
+    title: branded ? { absolute: opts.title } : opts.title,
     description: opts.description,
     alternates: { canonical: url },
-    openGraph: { title: opts.title, description: opts.description, url, siteName: "FreedomOnWheels Rentals", type: opts.type ?? "website", locale: "en_US", images: [{ url: opts.image ?? "/og-default.png", width: 1200, height: 630 }] },
-    twitter: { card: "summary_large_image", title: opts.title, description: opts.description },
+    openGraph: { title: full, description: opts.description, url, siteName: BRAND, type: opts.type ?? "website", locale: "en_US", images: [{ url: opts.image ?? "/og-default.png", width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image", title: full, description: opts.description },
     robots: noindex ? { index: false, follow: false } : { index: true, follow: true },
   };
 }

@@ -30,6 +30,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     q<{ n: number }>("SELECT count(*)::int n FROM inquiries WHERE status='new'"),
     q<{ n: number }>("SELECT count(*)::int n FROM agreement_templates WHERE status='approved'"),
   ]);
+  const badEmails = await q<{ id: string; subject: string; status: string; booking_id: string | null; created_at: string }>(
+    `SELECT n.id, n.subject, n.status, n.booking_id, n.created_at FROM notifications n
+      WHERE n.channel='email' AND n.status IN ('failed','skipped') AND n.created_at > now() - interval '14 days'
+        AND NOT EXISTS (SELECT 1 FROM notifications m WHERE m.channel='email' AND m.status='sent' AND m.subject=n.subject AND m.to_address=n.to_address AND m.created_at > n.created_at)
+      ORDER BY n.created_at DESC LIMIT 10`);
   const setup = [
     !settings.site.pricingConfirmed && { t: "Confirm your rates, fees and deposit", href: "/admin/pricing" },
     !settings.booking.policiesApproved && { t: "Approve cancellation & rental policies", href: "/admin/settings" },
@@ -43,6 +48,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   return (
     <AdminPage title="Today" subtitle={prettyDate(today, { weekday: "long", month: "long", day: "numeric" })} sp={sp}>
       {conflicts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900"><strong>Action needed:</strong> payment received for dates that are no longer free: {conflicts.map((c) => <Link key={c.booking_id} className="ml-2 underline" href={`/admin/bookings/${c.booking_id}`}>{c.ref}</Link>)}</div>}
+      {badEmails.length > 0 && <div role="alert" data-testid="email-failures" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><strong>{badEmails.length} email{badEmails.length > 1 ? "s" : ""} not delivered</strong> in the last 14 days{badEmails.some((e) => e.status === "skipped") ? " (no email provider connected)" : ""}. Guests may be waiting on these:
+        <ul className="mt-2 list-disc pl-5">{badEmails.slice(0, 5).map((e) => <li key={e.id}>{e.booking_id ? <Link className="underline" href={`/admin/bookings/${e.booking_id}`}>{e.subject}</Link> : e.subject} · {e.status === "failed" ? "failed" : "not sent"}</li>)}</ul></div>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Requests" value={String(requests.filter((r) => r.status === "requested").length)} hint="awaiting your decision" href="/admin/bookings?status=requested" />
         <Stat label="Revenue · 30d" value={usd(fin.revenueCents)} hint="payments received" href="/admin/finance" />

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { paymentLabel } from "@/lib/payment-labels";
 import { requireAdmin } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { prettyDate, todayLA, fmtDay } from "@/lib/dates";
@@ -47,7 +48,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
       </div>
       <Panel title="Payment history" className="mt-6">
         <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="text-left text-xs text-muted"><th className="py-1">Date</th><th>Booking</th><th>Type</th><th>Method</th><th>Status</th><th className="text-right">Amount</th></tr></thead>
-          <tbody>{payments.map((p) => <tr key={p.id} className="border-t border-sand-100"><td className="py-1.5">{fmtDay(p.paid_at)}</td><td><Link className="underline" href={`/admin/bookings/${p.booking_id}`}>{p.ref}</Link></td><td className="capitalize">{p.purpose.replace("_", " ")}</td><td>{p.provider}</td><td><StatusBadge status={p.status} /></td><td className="text-right">{usd(p.amount_cents - p.refunded_cents, { cents: true })}</td></tr>)}</tbody></table></div>
+          <tbody>{payments.map((p) => <tr key={p.id} className="border-t border-sand-100"><td className="py-1.5">{fmtDay(p.paid_at)}</td><td><Link className="underline" href={`/admin/bookings/${p.booking_id}`}>{p.ref}</Link></td><td>{paymentLabel(p.purpose)}</td><td>{p.provider}</td><td><StatusBadge status={p.status} /></td><td className="text-right">{usd(p.amount_cents - p.refunded_cents, { cents: true })}</td></tr>)}</tbody></table></div>
         <a className="mt-3 inline-block text-sm underline" href={`/api/admin/export?type=payments&from=${period.from}&to=${period.to}`}>Download CSV</a>
       </Panel>
       <Panel title="Operating expenses" className="mt-6">
