@@ -7,6 +7,8 @@ import { getSettings } from "./settings";
 import { audit } from "./audit";
 import { randomBytes } from "node:crypto";
 
+export type MarketplaceRatingT = { source: string; score: number; count: number; asOf: string };
+export type MarketplaceReviewT = { source: string; author: string; date: string; rating: number; text: string };
 export type Vehicle = VehiclePricing & {
   slug: string; name: string; year: number | null; make: string | null; model: string | null;
   vehicle_class: string | null; length_ft: string | null; sleeps: number | null; seatbelts: number | null;
@@ -14,7 +16,9 @@ export type Vehicle = VehiclePricing & {
   included_equipment: string[]; rules: Record<string, unknown>; is_active: boolean; data_verified: boolean;
   turnaround_days: number; seo_title: string | null;
   /** Rating from a marketplace, shown with plain-text attribution only (no link, no logo). */
-  marketplace_rating: { source: string; score: number; count: number; asOf: string } | null; seo_description: string | null; sort_order: number; owner_id: string | null;
+  marketplace_ratings: MarketplaceRatingT[];
+  /** Guest reviews quoted from a marketplace, always shown with their source. */
+  marketplace_reviews: MarketplaceReviewT[]; seo_description: string | null; sort_order: number; owner_id: string | null;
 };
 
 export type BookingStatus = "requested" | "approved" | "confirmed" | "in_progress" | "completed" | "declined" | "cancelled" | "expired";

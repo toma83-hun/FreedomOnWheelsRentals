@@ -58,14 +58,26 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
           </div>
           <p className="mt-3 text-xs text-muted">Seasonal, weekend, holiday and event rates, fees, extras and promo codes are managed under <Link className="underline" href="/admin/pricing">Pricing</Link>.</p>
         </Panel>
-        <Panel title="Marketplace rating">
-          <p className="mb-3 text-sm text-muted">Shown as plain text, e.g. &ldquo;4.95 out of 5 from 20 reviews by guests who booked this RV on Outdoorsy&rdquo;. No link or logo. Copy the numbers exactly as the marketplace shows them; clear the score to hide it.</p>
-          <div className="grid gap-4 sm:grid-cols-4">
-            <Field label="Marketplace" name="rating_source" defaultValue={v.marketplace_rating?.source ?? "Outdoorsy"} />
-            <Field label="Average score (0–5)" name="rating_score" type="number" step="0.01" defaultValue={v.marketplace_rating?.score} />
-            <Field label="Number of reviews" name="rating_count" type="number" defaultValue={v.marketplace_rating?.count} />
-            <Field label="As of" name="rating_as_of" type="date" defaultValue={v.marketplace_rating?.asOf} />
-          </div>
+        <Panel title="Marketplace ratings & reviews">
+          <p className="mb-3 text-sm text-muted">Shown as plain text, e.g. &ldquo;4.95 out of 5 from 20 reviews by guests who booked this RV on Outdoorsy&rdquo;. No link or logo. Copy the numbers exactly as the marketplace shows them; clear a score to hide that row.</p>
+          {[0, 1, 2].map((i) => { const r = v.marketplace_ratings[i]; return (
+            <div key={i} className="mb-3 grid gap-4 sm:grid-cols-4">
+              <Field label="Marketplace" name={`rating_source_${i}`} defaultValue={r?.source} />
+              <Field label="Average score (0–5)" name={`rating_score_${i}`} type="number" step="0.01" defaultValue={r?.score} />
+              <Field label="Number of reviews" name={`rating_count_${i}`} type="number" defaultValue={r?.count} />
+              <Field label="As of" name={`rating_as_of_${i}`} type="date" defaultValue={r?.asOf} />
+            </div>); })}
+          {v.marketplace_reviews.length > 0 && (
+            <fieldset className="mt-4">
+              <legend className="text-sm font-semibold text-forest-950">Quoted reviews ({v.marketplace_reviews.length})</legend>
+              <p className="text-xs text-muted">Shown word for word with their source and date. Tick a review to remove it from the website.</p>
+              <ul className="mt-2 space-y-2">{v.marketplace_reviews.map((r, i) => (
+                <li key={i} className="rounded-xl border border-sand-200 p-3 text-sm">
+                  <label className="flex items-start gap-2"><input type="checkbox" name={`review_remove_${i}`} className="mt-1" />
+                    <span><span className="font-semibold">{r.author}</span> · {r.source} · {r.date} · {r.rating}★<span className="block text-muted">{r.text.slice(0, 160)}{r.text.length > 160 ? "…" : ""}</span></span></label>
+                </li>))}</ul>
+            </fieldset>
+          )}
         </Panel>
         <Panel title="Search engines">
           <div className="grid gap-4"><Field label="SEO title" name="seo_title" defaultValue={v.seo_title} hint="~50–60 characters" /><Field label="Meta description" name="seo_description" textarea rows={2} defaultValue={v.seo_description} hint="~150–160 characters" /></div>

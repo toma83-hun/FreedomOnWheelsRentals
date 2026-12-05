@@ -34,7 +34,9 @@ export default async function Home() {
   const guideSlugs = new Set(guides.map((g) => g.slug));
   const lead = vehicles[0];
   // Hero: the cover photo the owner chose (first photo, ideally an exterior). Illustration only until real photos exist.
-  const leadPhoto = lead ? photos.find((p) => p.vehicle_id === lead.id && p.category === "exterior") ?? photos.find((p) => p.vehicle_id === lead.id) : undefined;
+  // AI-generated pictures are never used as the hero.
+  const real = photos.filter((p) => !p.ai);
+  const leadPhoto = lead ? real.find((p) => p.vehicle_id === lead.id && p.category === "exterior") ?? real.find((p) => p.vehicle_id === lead.id) : undefined;
   const today = todayLA();
   const checkHref = vehicles.length === 1 ? `/rvs/${lead.slug}#availability` : "/rvs";
   return (

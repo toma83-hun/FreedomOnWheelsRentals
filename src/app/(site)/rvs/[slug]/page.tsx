@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { BookingWidget } from "@/components/booking-widget";
-import { MarketplaceRating } from "@/components/marketplace-rating";
+import { MarketplaceRatings, MarketplaceReviews } from "@/components/marketplace-rating";
 import { Breadcrumbs, JsonLd } from "@/components/ui";
 import { HeroArt } from "@/components/brand";
+import { AiBadge } from "@/components/ai-badge";
 import { AmenityIcon, Icon } from "@/components/amenity-icon";
 import { getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
 import { mediaUrl, vehiclePhotos } from "@/lib/content";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const v = await getVehicleBySlug(slug);
   if (!v || !v.is_active) return {};
-  const photo = (await vehiclePhotos([v.id]))[0];
+  const photo = (await vehiclePhotos([v.id])).find((p) => !p.ai); // AI images are never used as the share preview
   return pageMeta({
     title: v.seo_title ?? `${v.year} ${v.name} Rental — San Diego`,
     description: v.seo_description ?? `${v.year} ${v.name} for rent in San Marcos, CA.`,
@@ -88,11 +89,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <div className="relative hidden gap-2 overflow-hidden rounded-[1.5rem] md:grid md:grid-cols-4 md:grid-rows-2">
             {photos.length > 5 && <a href="#gallery" className="absolute bottom-4 right-4 z-10 rounded-full bg-white px-4 py-2 text-sm font-semibold text-forest-900 shadow-lg hover:bg-sand-50">Show all {photos.length} photos</a>}
             <div className={`relative ${photos.length > 1 ? "md:col-span-2 md:row-span-2" : "md:col-span-4 md:row-span-2 aspect-[16/7]"} min-h-[22rem]`}>
-              <Image src={mediaUrl(hero.storage_key)} alt={hero.alt} fill priority fetchPriority="high" sizes="(min-width:768px) 50vw, 100vw" className="object-cover" />
+              <Image src={mediaUrl(hero.storage_key)} alt={hero.alt} fill priority fetchPriority="high" sizes="(min-width:768px) 50vw, 100vw" className="object-cover" />{hero.ai && <AiBadge />}
             </div>
             {photos.slice(1, 5).map((p) => (
               <div key={p.id} className="relative aspect-[4/3]">
-                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="25vw" className="object-cover" />
+                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="25vw" className="object-cover" />{p.ai && <AiBadge />}
               </div>
             ))}
           </div>
@@ -100,7 +101,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <ul className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Photo gallery, swipe for more">
             {photos.map((p, i) => (
               <li key={p.id} className="relative aspect-[4/3] w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl">
-                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill priority={i === 0} sizes="88vw" className="object-cover" />
+                <Image src={mediaUrl(p.storage_key)} alt={p.alt} fill priority={i === 0} sizes="88vw" className="object-cover" />{p.ai && <AiBadge />}
                 <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white">{i + 1}/{photos.length}</span>
               </li>
             ))}
@@ -113,7 +114,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <p className="eyebrow">{v.vehicle_class}</p>
           <h1 className="mt-2 text-3xl text-forest-950 sm:text-[2.6rem] sm:leading-tight">{title}</h1>
           {v.tagline && <p className="mt-2 text-lg text-muted">{v.tagline}</p>}
-          <MarketplaceRating r={v.marketplace_rating} />
+          <MarketplaceRatings ratings={v.marketplace_ratings} />
           <ul className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-sm sm:grid-cols-4">
             {([
               v.sleeps ? ["people", "Sleeps", String(v.sleeps)] : null,
@@ -167,7 +168,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                   <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {(list as typeof photos).map((p) => (
                       <li key={p.id} className="relative aspect-[4/3] overflow-hidden rounded-xl">
-                        <a href={mediaUrl(p.storage_key)} target="_blank" rel="noopener"><Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="(min-width:640px) 33vw, 50vw" className="object-cover" /></a>
+                        <a href={mediaUrl(p.storage_key)} target="_blank" rel="noopener"><Image src={mediaUrl(p.storage_key)} alt={p.alt} fill sizes="(min-width:640px) 33vw, 50vw" className="object-cover" /></a>{p.ai && <AiBadge />}
                       </li>
                     ))}
                   </ul>
@@ -175,6 +176,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               ))}
             </section>
           )}
+          <MarketplaceReviews reviews={v.marketplace_reviews} />
           <section className="mt-12 rounded-2xl bg-sand-100 p-6" aria-labelledby="pol-h">
             <h2 id="pol-h" className="text-xl text-forest-950">Good to know</h2>
             <ul className="mt-3 space-y-2 text-sm text-forest-900">

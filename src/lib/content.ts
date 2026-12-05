@@ -6,11 +6,13 @@ export async function getBlocks(prefix: string): Promise<Record<string, string>>
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
-export type Photo = { id: string; vehicle_id: string; category: string; alt: string; storage_key: string; width: number | null; height: number | null };
+export type Photo = { id: string; vehicle_id: string; category: string; alt: string; storage_key: string; width: number | null; height: number | null;
+  /** AI-generated picture supplied by the owner: always shown with a visible label, never as the homepage hero. */
+  ai: boolean };
 export async function vehiclePhotos(vehicleIds: string[]): Promise<Photo[]> {
   if (!vehicleIds.length) return [];
   return q<Photo>(
-    `SELECT p.id, p.vehicle_id, p.category, p.alt, m.storage_key, m.width, m.height
+    `SELECT p.id, p.vehicle_id, p.category, p.alt, m.storage_key, m.width, m.height, coalesce(m.credit LIKE 'AI-generated%', false) AS ai
        FROM vehicle_photos p JOIN media m ON m.id = p.media_id WHERE p.vehicle_id = ANY($1) ORDER BY p.sort_order, p.id`, [vehicleIds]);
 }
 export const mediaUrl = (key: string) => `/media/${key.replace(/^public\//, "")}`;

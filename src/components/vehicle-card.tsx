@@ -2,7 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { RvPlaceholder } from "./brand";
 import { AmenityIcon, Icon } from "./amenity-icon";
-import { MarketplaceRating } from "./marketplace-rating";
+import { MarketplaceRatings } from "./marketplace-rating";
+import { AiBadge } from "./ai-badge";
 import { usd } from "@/lib/money";
 import { prettyDate } from "@/lib/dates";
 import type { Vehicle } from "@/lib/booking";
@@ -19,6 +20,7 @@ export function VehicleCard({ v, photo, priority = false, showPrice = false, ava
         ) : (
           <RvPlaceholder className="h-full w-full" />
         )}
+        {photo?.ai && <AiBadge className="bottom-3 left-3" />}
         {v.vehicle_class && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-forest-900 shadow-sm">{v.vehicle_class}</span>}
       </Link>
       <div className="flex flex-col p-5 sm:p-7">
@@ -30,7 +32,7 @@ export function VehicleCard({ v, photo, priority = false, showPrice = false, ava
         )}
         <h3 className="mt-2 text-2xl text-forest-950 sm:text-[1.7rem]"><Link href={`/rvs/${v.slug}`} className="after:absolute after:inset-0 focus-visible:outline-none">{v.year} {v.name}</Link></h3>
         {v.tagline && <p className="mt-1.5 text-[0.95rem] leading-snug text-muted">{v.tagline}</p>}
-        {v.marketplace_rating && <div className="mt-3"><MarketplaceRating r={v.marketplace_rating} compact /></div>}
+        {v.marketplace_ratings?.length > 0 && <div className="mt-3"><MarketplaceRatings ratings={v.marketplace_ratings} compact /></div>}
         <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-forest-800">
           {v.sleeps && <div className="flex items-center gap-1.5"><Icon name="people" className="h-4 w-4 text-muted" /><dt className="sr-only">Sleeps</dt><dd>Sleeps {v.sleeps}</dd></div>}
           {v.length_ft && <div className="flex items-center gap-1.5"><Icon name="ruler" className="h-4 w-4 text-muted" /><dt className="sr-only">Length</dt><dd>{Number(v.length_ft)} ft</dd></div>}

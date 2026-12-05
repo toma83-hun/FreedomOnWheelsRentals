@@ -1,17 +1,23 @@
-# Fleet content migration (owner's Outdoorsy listings → own website)
+# Fleet content migration (owner's Outdoorsy and RVshare listings → own website)
 
-The owner authorised migrating their own listing text and photos. Outdoorsy is a **source only**. The website has no
-Outdoorsy links, logos, redirects or booking functions, and stores no Outdoorsy image URLs. The rating is shown as
-plain text with attribution.
+The owner authorised migrating their own listing text and photos. Outdoorsy and RVshare are **sources only**. The website has no
+marketplace links, logos, redirects or booking functions, and stores no marketplace image URLs. Ratings and reviews are
+shown as plain text with attribution.
 
 ## Status (2026-12-05)
-| Item | 2020 Fleetwood Fortis (listing 398356) | 2012 Winnebago Adventurer (listing 501768) |
+| Item | 2020 Fleetwood Fortis | 2012 Winnebago Adventurer 35P |
 |---|---|---|
-| Description, sleeping, amenities, solar/inverter/batteries, Starlink, kitchen & accessories, tanks, pickup/return | **Done**: `content/fleet/2020-fleetwood-fortis-33hb/listing.json` | **Waiting for source material** |
-| Rating with attribution | **Done**: 4.95 from 20 reviews, as of 2026-12-05 | Waiting |
-| Photos (56 / 19) | **Waiting**: see "Photos" below | Waiting |
-| Visible on staging | Yes | Kept hidden until its content arrives, so no empty listing is shown |
-| Host biography / business introduction | **Done**: About page (`content/business/about.json`) | — |
+| Sources | Outdoorsy 398356 (text, rating); RVshare 1706166 (photos, reviews, rating) | RVshare 1763678 (text, photos, review, rating). Outdoorsy 501768 not read: this session's permission check blocked the Outdoorsy download |
+| Description, beds, amenities, power, Starlink, kitchen and gear, tanks, pickup location | **Done** | **Done** |
+| Photos | **49 genuine photos.** The 2 floorplan drawings (an RVshare stock image and a Fleetwood brochure drawing) were left out | **16 images**: 17 single images, 1 near-duplicate removed, the 2 collages left out. **All are AI-generated** according to their embedded OpenAI content credentials (C2PA). Published unlabelled at the owner's explicit instruction |
+| Ratings (plain text, attributed) | Outdoorsy 4.95 (20 reviews); RVshare 5.0 (4 reviews) | RVshare 5.0 (1 review) |
+| Guest reviews (quoted word for word, first name + initial, source and date, no reviewer photos) | 4 from RVshare | 1 from RVshare |
+| Visible on staging | Yes | Yes |
+| Host biography / business introduction | **Done**: About page | — |
+
+Owners can change or remove ratings, and remove individual reviews, in Admin → Fleet → *Marketplace ratings & reviews*.
+
+**Review text** is quoted unedited, typos included, because it is the guests' writing. RVshare's and Outdoorsy's terms may restrict reusing reviews posted on their sites; the owner accepted this when asking for the transfer.
 
 ## How content is applied
 `scripts/import-fleet-content.ts` runs on every staging deploy, right after the database migration.
@@ -21,7 +27,7 @@ plain text with attribution.
 - Photos in `content/fleet/<slug>/photos/` go through the normal pipeline: duplicates are removed by perceptual hash, metadata and GPS are stripped, and images are converted to WebP at quality 82 (max 2000 px) with responsive copies. A private high-quality original is kept. Everything is stored in the site's own Google Cloud Storage bucket.
 - The first exterior photo of the first RV becomes the homepage hero, replacing the illustration. Every RV with photos gets a gallery.
 
-### Photos: where they must go
+### Photos: adding more
 Put the files in `content/fleet/<slug>/photos/`, named `NN-category-short-description.jpg`. Category is one of `exterior`, `interior`, `amenity` or `other`. Examples:
 - `01-exterior-lakeside-front.jpg`
 - `14-interior-king-bed.jpg`
@@ -44,6 +50,14 @@ Please confirm each one in Admin → Fleet. Text that contradicts itself was kep
 | 9 | Propane | Feature list: propane tank **50** (gal?), which is unusually large for this coach | *Left out* |
 | 10 | Bathroom sink | "1.5 bathrooms", but the feature list says bathroom sink **no** | "1.5 bathrooms" |
 | 11 | Inverter brand, Wi-Fi gear, coffee machine | Earlier draft: "dual **Victron**", "WiFi Ranger", "Winegard Air 360", "Nespresso". Outdoorsy: "2 × 3,000 W inverters", "coffee maker, kettle" | Outdoorsy wording only. Brands removed. The FAQ still mentions WiFi Ranger / Winegard (Admin → Content → FAQ) |
+| 13 | Pickup time | Outdoorsy: pickup **10 am**. RVshare: pickup **11 am**. Both: drop-off 10 am | Times removed from the description ("confirmed with your booking"). Set them in Admin → Settings |
+| 14 | Slide-outs (update to #2) | RVshare listing: **2** slides. Outdoorsy: 0. The control-panel photo lists "slide rooms" and "generator auto start" | Still not stated |
+| 15 | GVWR / weights | Outdoorsy 20,000 lb; RVshare **22,000 lb**, dry weight 8,001 lb (implausible), height 154 (inches?) | GVWR 20,000 lb (Outdoorsy) |
+| 16 | Host name | Outdoorsy bio: "my wife, **Barbie**". RVshare bio: "my wife, **Barbara**" | Kept "Barbie" and signed "Tamas and Barbie". Please confirm |
+| W1 | Winnebago sleeping | "Sleeps 4", yet lists king + "additional queen sleeping area" + dinette. RVshare bed list: king, sofa bed, dinette | Sleeps 4; beds as described |
+| W2 | Winnebago weights | Dry weight 21,000 lb vs GVWR 22,000 lb (implausible) | GVWR only |
+| W3 | Winnebago generator | "Free generator use / unlimited use included" is a pricing term | Generator listed. The free-use promise is not published |
+| W4 | Winnebago pickup | Pickup and drop-off 9 am (Fortis: 10/11 am) | Not published |
 | 12 | About page | Bio speaks of "our RV" (one vehicle) and is unsigned; signed "Tamas and Barbie" from the host profile | Owner to confirm the wording now that there are two RVs |
 
 ## Listing policies NOT published (confirm in the dashboard first)
@@ -58,3 +72,5 @@ These come from the Outdoorsy listing. They are business terms, so they stay off
 - Returning-customer 10% discount
 - Early pickup / late return add-ons
 - Tire damage is the renter's responsibility, with a professional evaluation if disputed
+- RVshare listing: from $299–305/night
+- Winnebago: Burning Man pricing ($1,500/night, $2,000 cleaning, $3,000 deposit, $3,000 Reno delivery) and "message first" rule; free unlimited generator use; returning-guest loyalty discounts; early/late add-ons and delivery

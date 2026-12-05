@@ -78,8 +78,11 @@ export async function importPhotos(slug: string, dir: string, { dry = false, rep
   for (const x of keep) {
     if (existing.has(x.file)) { console.log(`  already imported: ${x.file}`); continue; }
     const p = parseName(x.file);
-    const alt = `${v.year} ${v.name}${p.description ? `: ${p.description.toLowerCase()}` : ""}`;
-    const m = await savePublicImage(new File([new Uint8Array(x.buf)], x.file), alt, "Owner photo", { keepOriginal: true });
+    // Files named …-ai-generated-… are AI images the owner chose to publish: labelled as such everywhere they appear.
+    const ai = /(^|[-_ ])ai[-_ ]generated([-_ .]|$)/i.test(x.file);
+    const what = (p.description.replace(/\bai generated\b/i, "").trim() || "").toLowerCase();
+    const alt = ai ? `AI-generated image of the ${v.year} ${v.name}${what ? `: ${what}` : ""}` : `${v.year} ${v.name}${what ? `: ${what}` : ""}`;
+    const m = await savePublicImage(new File([new Uint8Array(x.buf)], x.file), alt, ai ? "AI-generated image (supplied by owner)" : "Owner photo", { keepOriginal: true });
     await q("INSERT INTO vehicle_photos(vehicle_id, media_id, category, alt, sort_order, phash) VALUES ($1,$2,$3,$4,$5,$6)", [v.id, m.id, p.category, alt, ++order, hashToHex(x.hash)]);
     added++;
     console.log(`  imported ${x.file} → ${p.category}, alt "${alt}"`);

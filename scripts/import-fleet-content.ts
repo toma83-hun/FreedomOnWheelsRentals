@@ -23,14 +23,22 @@ const ROOT = path.resolve(import.meta.dirname, "..", "content");
 
 /** Text fields a listing file may set. Anything else in the file is ignored (keys starting with "_" are notes). */
 const VEHICLE_FIELDS = ["vehicle_class", "length_ft", "sleeps", "seatbelts", "tagline", "description", "specs", "amenities",
-  "included_equipment", "marketplace_rating", "seo_title", "seo_description"] as const;
-const JSON_FIELDS = new Set(["specs", "amenities", "included_equipment", "marketplace_rating"]);
+  "included_equipment", "marketplace_ratings", "marketplace_reviews", "seo_title", "seo_description"] as const;
+const JSON_FIELDS = new Set(["specs", "amenities", "included_equipment", "marketplace_ratings", "marketplace_reviews"]);
 
 export type Rating = { source: string; score: number; count: number; asOf: string };
 export function validRating(r: unknown): r is Rating {
   const x = r as Rating;
   return !!x && typeof x.source === "string" && x.source.length > 0 && typeof x.score === "number" && x.score >= 0 && x.score <= 5
     && Number.isInteger(x.count) && x.count > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.asOf);
+}
+
+export type Review = { source: string; author: string; date: string; rating: number; text: string };
+/** A quoted review: named source, first name + initial only, a date, 1-5 stars and the text. */
+export function validReview(r: unknown): r is Review {
+  const x = r as Review;
+  return !!x && typeof x.source === "string" && x.source.length > 0 && typeof x.author === "string" && /^\S+( \S\.)?$/.test(x.author)
+    && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number.isInteger(x.rating) && x.rating >= 1 && x.rating <= 5 && typeof x.text === "string" && x.text.trim().length > 0;
 }
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -59,14 +67,15 @@ async function main() {
       if (existsSync(file)) {
         const raw = readFileSync(file, "utf8"), key = `fleet:${slug}`, hash = sha(raw);
         const data = JSON.parse(raw) as Record<string, unknown>;
-        if (data.marketplace_rating != null && !validRating(data.marketplace_rating)) throw new Error(`${slug}: marketplace_rating must be { source, score 0-5, count > 0, asOf YYYY-MM-DD }`);
+        for (const r of (data.marketplace_ratings ?? []) as unknown[]) if (!validRating(r)) throw new Error(`${slug}: each marketplace_ratings entry must be { source, score 0-5, count > 0, asOf YYYY-MM-DD }`);
+        for (const r of (data.marketplace_reviews ?? []) as unknown[]) if (!validReview(r)) throw new Error(`${slug}: each marketplace_reviews entry must be { source, author "First L.", date, rating 1-5, text }`);
         const what = await decide(key, hash, v.updated_at);
         if (what === "unchanged") console.log(`= ${slug}: listing text already up to date`);
         else if (what === "edited") console.warn(`! ${slug}: edited in the dashboard since the last import; the new listing file was NOT applied`);
         else {
           const sets: string[] = [], vals: unknown[] = [v.id];
           for (const f of VEHICLE_FIELDS) if (f in data) { vals.push(JSON_FIELDS.has(f) ? JSON.stringify(data[f]) : data[f]); sets.push(`${f}=$${vals.length}`); }
-          if (data.visible === true) sets.push("is_active=true");
+          if (typeof data.visible === "boolean") sets.push(`is_active=${data.visible}`);
           if (dry) console.log(`~ ${slug}: would set ${sets.map((s) => s.split("=")[0]).join(", ")}`);
           else {
             await q(`UPDATE vehicles SET ${[...sets, "updated_at=now()"].join(", ")} WHERE id=$1`, vals);
