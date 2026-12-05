@@ -6,9 +6,9 @@ export function SiteFooter({ business, sections = {} }: { business: BusinessSett
   const year = new Date().getFullYear();
   const social = Object.entries(business.social).filter(([, v]) => v);
   return (
-    <footer className="mt-24 bg-forest-950 text-sand-200">
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-4">
+    <footer className="mt-16 bg-forest-950 text-sand-200 sm:mt-20">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="col-span-2 space-y-4 lg:col-span-1">
           <Logo light />
           <p className="max-w-xs text-sm leading-relaxed text-sand-300">{business.slogan}</p>
           <p className="text-sm text-sand-300">Based in {business.locality}, California. Serving San Diego County & Southern California.</p>

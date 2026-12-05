@@ -4,7 +4,7 @@ export function AdminPage({ title, subtitle, actions, children, sp }: { title: s
   return (
     <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-12">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold text-forest-900 sm:text-3xl">{title}</h1>{subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}</div>
+        <div><h1 className="text-2xl text-forest-950 sm:text-3xl">{title}</h1>{subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}</div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {sp?.msg && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{sp.msg}</p>}
@@ -17,14 +17,14 @@ export function AdminPage({ title, subtitle, actions, children, sp }: { title: s
 export function Panel({ title, children, actions, className = "" }: { title?: string; children: React.ReactNode; actions?: React.ReactNode; className?: string }) {
   return (
     <section className={`card p-5 ${className}`}>
-      {(title || actions) && <div className="mb-4 flex items-center justify-between gap-2">{title && <h2 className="text-lg font-semibold text-forest-900">{title}</h2>}{actions}</div>}
+      {(title || actions) && <div className="mb-4 flex items-center justify-between gap-2">{title && <h2 className="font-sans text-base font-semibold text-forest-950">{title}</h2>}{actions}</div>}
       {children}
     </section>
   );
 }
 
 export function Stat({ label, value, hint, href }: { label: string; value: string; hint?: string; href?: string }) {
-  const inner = (<><p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p><p className="mt-1 font-display text-3xl font-semibold text-forest-900">{value}</p>{hint && <p className="mt-1 text-xs text-muted">{hint}</p>}</>);
+  const inner = (<><p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p><p className="mt-1 font-display text-3xl text-forest-950">{value}</p>{hint && <p className="mt-1 text-xs text-muted">{hint}</p>}</>);
   return href ? <Link href={href} className="card block p-5 hover:shadow-lg">{inner}</Link> : <div className="card p-5">{inner}</div>;
 }
 

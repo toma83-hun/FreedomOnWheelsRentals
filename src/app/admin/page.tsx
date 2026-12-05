@@ -50,6 +50,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       {conflicts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900"><strong>Action needed:</strong> payment received for dates that are no longer free: {conflicts.map((c) => <Link key={c.booking_id} className="ml-2 underline" href={`/admin/bookings/${c.booking_id}`}>{c.ref}</Link>)}</div>}
       {badEmails.length > 0 && <div role="alert" data-testid="email-failures" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><strong>{badEmails.length} email{badEmails.length > 1 ? "s" : ""} not delivered</strong> in the last 14 days{badEmails.some((e) => e.status === "skipped") ? " (no email provider connected)" : ""}. Guests may be waiting on these:
         <ul className="mt-2 list-disc pl-5">{badEmails.slice(0, 5).map((e) => <li key={e.id}>{e.booking_id ? <Link className="underline" href={`/admin/bookings/${e.booking_id}`}>{e.subject}</Link> : e.subject} · {e.status === "failed" ? "failed" : "not sent"}</li>)}</ul></div>}
+      <nav aria-label="Quick actions" className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        {[["/admin/calendar", "Set nightly prices"], ["/admin/calendar", "Block dates"], ["/admin/fleet", "Add photos"], ["/admin/bookings/new", "Manual booking"], ["/admin/pricing", "Seasons & fees"], ["/", "View website"]].map(([h, l]) => (
+          <Link key={l} href={h} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-medium text-forest-900 ring-1 ring-line hover:bg-sand-100">{l}</Link>
+        ))}
+      </nav>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Requests" value={String(requests.filter((r) => r.status === "requested").length)} hint="awaiting your decision" href="/admin/bookings?status=requested" />
         <Stat label="Revenue · 30d" value={usd(fin.revenueCents)} hint="payments received" href="/admin/finance" />

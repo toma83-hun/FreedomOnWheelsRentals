@@ -4,6 +4,8 @@ import { one, q } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { deletePublicImageFiles, savePublicImage } from "@/lib/media";
 import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/auth";
+import { aHash, hamming, hashToHex, hexToHash, SAME_PHOTO_BITS } from "@/lib/photo-hash";
 
 const back = (fd: FormData) => `/admin/fleet/${str(fd, "id")}`;
 
@@ -70,10 +72,10 @@ export const uploadPhotos = adminAction(async (admin, fd) => {
 export const updatePhoto = adminAction(async (admin, fd) => {
   const pid = str(fd, "photoId");
   if (str(fd, "op") === "delete") {
-    const r = await one<{ storage_key: string; media_id: string }>("DELETE FROM vehicle_photos p USING media m WHERE p.id=$1 AND m.id=p.media_id RETURNING m.storage_key, p.media_id", [pid]);
+    const r = await one<{ storage_key: string; media_id: string; original_key: string | null }>("DELETE FROM vehicle_photos p USING media m WHERE p.id=$1 AND m.id=p.media_id RETURNING m.storage_key, m.original_key, p.media_id", [pid]);
     // Keep the file if the same image is still used elsewhere (e.g. as a blog cover).
     const gone = r ? await one<{ id: string }>("DELETE FROM media WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM posts WHERE cover_media_id=$1) AND NOT EXISTS (SELECT 1 FROM vehicle_photos WHERE media_id=$1) RETURNING id", [r.media_id]) : null;
-    if (r && gone) await deletePublicImageFiles(r.storage_key);
+    if (r && gone) await deletePublicImageFiles(r.storage_key, r.original_key);
     revalidatePublic();
     return "Photo deleted";
   }
@@ -94,3 +96,35 @@ export const updatePhoto = adminAction(async (admin, fd) => {
   revalidatePublic();
   return "Photo updated";
 }, { back });
+
+/**
+ * One photo from the bulk uploader (the browser sends a folder one file at a time, so dozens of photos never hit the
+ * request size limit). Skips pictures already in this RV's gallery (perceptual match), keeps a private full-resolution
+ * copy, and returns a status instead of redirecting so the uploader can show progress.
+ */
+export async function uploadOnePhoto(fd: FormData): Promise<{ status: "added" | "duplicate" | "error"; message?: string }> {
+  const admin = await requireAdmin();
+  const id = str(fd, "id");
+  const f = fd.get("photo");
+  if (!(f instanceof File) || !f.size) return { status: "error", message: "No file" };
+  if (str(fd, "authorized") !== "yes") return { status: "error", message: "Please confirm you own or are authorized to use these photos" };
+  const v = await one<{ id: string; name: string; year: number | null }>("SELECT id, name, year FROM vehicles WHERE id=$1", [id]);
+  if (!v) return { status: "error", message: "RV not found" };
+  try {
+    const buf = Buffer.from(await f.arrayBuffer());
+    const h = await aHash(buf);
+    const existing = await q<{ phash: string }>("SELECT phash FROM vehicle_photos WHERE vehicle_id=$1 AND phash IS NOT NULL", [id]);
+    if (existing.some((e) => hamming(hexToHash(e.phash), h) <= SAME_PHOTO_BITS)) return { status: "duplicate" };
+    const category = ["exterior", "interior", "amenity", "other"].includes(str(fd, "category")) ? str(fd, "category") : "other";
+    const n = (await one<{ n: number; m: number }>("SELECT count(*)::int n, coalesce(max(sort_order),0)::int m FROM vehicle_photos WHERE vehicle_id=$1", [id]))!;
+    const alt = `${v.year ? `${v.year} ` : ""}${v.name}, photo ${n.n + 1}`;
+    const m = await savePublicImage(f, alt, `Owner photo, uploaded ${new Date().toISOString().slice(0, 10)}`, { keepOriginal: true });
+    await q("INSERT INTO vehicle_photos(vehicle_id, media_id, category, alt, sort_order, phash) VALUES ($1,$2,$3,$4,$5,$6)", [id, m.id, category, alt, n.m + 1, hashToHex(h)]);
+    await audit(admin.id, "vehicle.photo_bulk_upload", "vehicle", id, { file: f.name.slice(0, 120) });
+    revalidatePublic();
+    return { status: "added" };
+  } catch (e) {
+    console.error("bulk photo upload", e);
+    return { status: "error", message: e instanceof Error && e.name !== "Error" ? e.message : "This image couldn't be processed. Try exporting it as JPG." };
+  }
+}

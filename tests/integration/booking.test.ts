@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type Stripe from "stripe";
 import { pool, q, one } from "@/lib/db";
-import { approveBooking, cancelBooking, createBookingRequest, BookingError, declineBooking } from "@/lib/booking";
+import { approveBooking, buildQuote, cancelBooking, createBookingRequest, BookingError, declineBooking, getVehicle } from "@/lib/booking";
 import { assertPaymentsAllowed, completeSimulatedPayment, handleStripeEvent, settlePayment, startCheckout, PaymentError } from "@/lib/payments";
 import { tx } from "@/lib/db";
 import { addDays, todayLA } from "@/lib/dates";
@@ -204,5 +204,29 @@ describe("cookie security", () => {
     env.SITE_MODE = "preview"; expect(secureCookies()).toBe(false);
     env.SITE_MODE = "live"; expect(secureCookies()).toBe(true);
     delete env.ALLOW_HTTP_PREVIEW; env.SITE_MODE = "preview"; expect(secureCookies()).toBe(true);
+  });
+});
+
+describe("calendar price overrides", () => {
+  afterAll(async () => { await q("DELETE FROM nightly_prices"); });
+  it("new quotes use the override; existing requests keep their stored price; a stale quote is refused", async () => {
+    const v = await getVehicle(vehicleId);
+    const before = await buildQuote(v!, { start: d(60), end: d(63) });
+    expect(before.rentalCents).toBe(3 * 20000);
+    const booked = await req(guestA, d(60), d(63));
+    expect(booked.total_cents).toBe(before.totalCents);
+
+    await q("INSERT INTO nightly_prices(vehicle_id, night, price_cents) VALUES ($1,$2,25000),($1,$3,25000)", [vehicleId, d(61), d(71)]);
+    const after = await buildQuote(v!, { start: d(70), end: d(73) });
+    expect(after.nightly.map((n) => n.cents)).toEqual([20000, 25000, 20000]);
+    expect(after.lines.some((l) => l.label === "Special nightly rate")).toBe(true);
+
+    // The request made before the change still holds its original total.
+    const stored = await one<{ total_cents: number }>("SELECT total_cents FROM bookings WHERE id=$1", [booked.id]);
+    expect(stored!.total_cents).toBe(before.totalCents);
+
+    // A guest who saw the old total is told about the change instead of being charged a different amount silently.
+    await expect(createBookingRequest({ vehicleId, customerId: guestB, start: d(70), end: d(73), guests: 2, expectedTotalCents: 3 * 20000 })).rejects.toThrow(/price for these dates changed/);
+    await expect(createBookingRequest({ vehicleId, customerId: guestB, start: d(70), end: d(73), guests: 2, expectedTotalCents: after.totalCents })).resolves.toBeTruthy();
   });
 });

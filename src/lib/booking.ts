@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { isExclusionViolation, one, q, tx, type Db, pool } from "./db";
 import { addDays, todayLA } from "./dates";
-import { calculateQuote, type Extra, type Fee, type Promo, type Quote, type QuoteInput, type RateRule, type Tax, type VehiclePricing } from "./pricing";
+import { calculateQuote, type Extra, type Fee, type NightlyOverride, type Promo, type Quote, type QuoteInput, type RateRule, type Tax, type VehiclePricing } from "./pricing";
 import { getSettings } from "./settings";
 import { audit } from "./audit";
 import { randomBytes } from "node:crypto";
@@ -44,7 +44,8 @@ export async function loadPricingData(vehicleId: string, db: Db = pool) {
   const fees = await q<Fee>("SELECT * FROM fees WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
   const extras = await q<Extra>("SELECT * FROM extras WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
   const taxes = await q<Tax>("SELECT * FROM taxes WHERE is_active", [], db);
-  return { rules, fees, extras, taxes };
+  const overrides = await q<NightlyOverride>("SELECT night::text AS night, price_cents FROM nightly_prices WHERE vehicle_id = $1 AND night >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 1", [vehicleId], db);
+  return { rules, fees, extras, taxes, overrides };
 }
 
 export async function isReturningCustomer(userId: string | null | undefined, db: Db = pool) {
@@ -140,6 +141,8 @@ export type RequestInput = {
   extras?: { id: string; qty: number }[];
   promoCode?: string | null;
   message?: string;
+  /** Total the guest was shown. If prices changed since, the request is refused so they can review the new quote. */
+  expectedTotalCents?: number;
 };
 
 export async function createBookingRequest(input: RequestInput): Promise<Booking> {
@@ -154,6 +157,8 @@ export async function createBookingRequest(input: RequestInput): Promise<Booking
         extras: input.extras, promoCode: input.promoCode,
       }, input.customerId, c);
       if (!quote.ok) throw new BookingError(quote.errors.join(" "));
+      if (input.expectedTotalCents != null && input.expectedTotalCents !== quote.totalCents)
+        throw new BookingError(`The price for these dates changed while you were viewing them. The new total is $${(quote.totalCents / 100).toFixed(2)}. Please review the updated quote and send your request again.`);
       if (input.promoCode && quote.promoError) throw new BookingError(quote.promoError);
       if (input.pets && vehicle.rules?.petsAllowed === false) throw new BookingError("Pets are not permitted in this RV.");
 

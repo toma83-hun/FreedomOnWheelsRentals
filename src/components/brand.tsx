@@ -1,29 +1,24 @@
 export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 512 512" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="lm-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1f3a2e" /><stop offset="1" stopColor="#0f1e17" /></linearGradient>
-        <linearGradient id="lm-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f2c46a" /><stop offset="1" stopColor="#c8692c" /></linearGradient>
-        <clipPath id="lm-r"><rect width="512" height="512" rx="112" /></clipPath>
-      </defs>
-      <g clipPath="url(#lm-r)">
-        <rect width="512" height="512" fill="url(#lm-sky)" />
-        <circle cx="256" cy="226" r="100" fill="url(#lm-sun)" />
-        <path d="M0 340 L150 228 L214 282 L292 192 L384 272 L512 196 L512 512 L0 512 Z" fill="#2c4d3d" />
-        <path d="M0 380 L130 322 L230 362 L330 304 L512 358 L512 512 L0 512 Z" fill="#16291f" />
-        <path d="M214 512 C 236 446, 262 404, 256 366 C 298 404, 304 452, 346 512 Z" fill="#f4efe6" />
-      </g>
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      {/* Solid fills only: a shared gradient id breaks when the first copy of the logo is inside a hidden element. */}
+      <rect width="64" height="64" rx="16" fill="#16291f" />
+      <path d="M14 40a18 18 0 0 1 36 0z" fill="#e39a4a" />
+      <path d="M20 40a12 12 0 0 1 24 0z" fill="#f2c46a" />
+      <path d="M8 40h48" stroke="#f4efe6" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M29 56l2.2-12h1.6L35 56z" fill="#f4efe6" />
+      <path d="M32 46.5v2.2M32 51v2.4" stroke="#16291f" strokeWidth="1" strokeLinecap="round" />
     </svg>
   );
 }
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
-    <span className="flex items-center gap-2 sm:gap-2.5">
-      <span className="shrink-0"><LogoMark /></span>
+    <span className="flex items-center gap-2.5">
+      <span className="shrink-0"><LogoMark className="h-9 w-9 sm:h-10 sm:w-10" /></span>
       <span className={`min-w-0 leading-none ${light ? "text-sand-50" : "text-forest-900"}`}>
-        <span className="block font-display text-[1rem] font-semibold tracking-tight min-[400px]:text-[1.2rem]">FreedomOnWheels</span>
-        <span className={`block text-[0.62rem] font-semibold uppercase tracking-[0.32em] ${light ? "text-sand-200" : "text-sunset-700"}`}>Rentals</span>
+        <span className="block font-display text-[1.05rem] font-medium tracking-[-0.02em] min-[400px]:text-[1.25rem]">Freedom<span className={`italic ${light ? "text-gold-400" : "text-sunset-600"}`}>On</span>Wheels</span>
+        <span className={`mt-1 block whitespace-nowrap text-[0.55rem] font-semibold uppercase tracking-[0.3em] min-[400px]:tracking-[0.42em] ${light ? "text-sand-300" : "text-muted"}`}>RV Rentals<span className="hidden min-[400px]:inline"> · San Diego</span></span>
       </span>
     </span>
   );

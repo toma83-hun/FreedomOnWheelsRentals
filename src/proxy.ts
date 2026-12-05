@@ -36,7 +36,10 @@ function previewGate(request: NextRequest) {
   const password = gatePassword();
   if (!password) return NextResponse.next();
   const path = request.nextUrl.pathname;
-  const ok = path === GATE_PATH || safeEqual(request.cookies.get(GATE_COOKIE)?.value ?? "", gateToken(password));
+  // App manifests and icons are fetched by the browser WITHOUT cookies when installing to the home screen. They hold
+  // nothing private, so they stay reachable; every page and API remains behind the preview password.
+  const installAsset = path === "/manifest.webmanifest" || path === "/admin.webmanifest" || path.startsWith("/icons/") || path === "/icon.svg";
+  const ok = path === GATE_PATH || installAsset || safeEqual(request.cookies.get(GATE_COOKIE)?.value ?? "", gateToken(password));
   if (ok) {
     const res = NextResponse.next();
     res.headers.set("X-Robots-Tag", "noindex, nofollow");

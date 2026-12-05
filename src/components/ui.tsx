@@ -22,12 +22,12 @@ export function Breadcrumbs({ items }: { items: { name: string; path?: string }[
 
 export function PageHero({ eyebrow, title, intro, children }: { eyebrow?: string; title: string; intro?: string; children?: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden border-b border-sand-200 bg-gradient-to-b from-sand-100 to-sand-50">
-      <div className="mx-auto max-w-7xl px-4 pb-12 pt-10 sm:px-6 lg:pb-16 lg:pt-14">
+    <section className="relative overflow-hidden border-b border-line bg-sand-50">
+      <div className="mx-auto max-w-7xl px-4 pb-8 pt-6 sm:px-6 lg:pb-10 lg:pt-8">
         {children}
-        {eyebrow && <p className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">{eyebrow}</p>}
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold text-forest-900 sm:text-5xl">{title}</h1>
-        {intro && <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{intro}</p>}
+        {eyebrow && <p className="eyebrow mt-5">{eyebrow}</p>}
+        <h1 className={`${eyebrow ? "mt-2" : "mt-5"} max-w-3xl text-3xl text-forest-950 sm:text-[2.6rem] sm:leading-tight`}>{title}</h1>
+        {intro && <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">{intro}</p>}
       </div>
     </section>
   );

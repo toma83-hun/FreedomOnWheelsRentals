@@ -19,6 +19,7 @@ const Schema = z.object({
   promo: z.string().trim().max(40).optional(),
   pets: z.string().optional(),
   extras: z.string().max(2000).optional(),
+  expectedTotal: z.coerce.number().int().min(0).optional(),
 });
 
 export async function submitRequest(_: unknown, fd: FormData): Promise<{ error?: string }> {
@@ -34,7 +35,7 @@ export async function submitRequest(_: unknown, fd: FormData): Promise<{ error?:
   if (!user.phone || user.phone !== d.phone) await q("UPDATE users SET phone=$2 WHERE id=$1", [user.id, d.phone]);
   let bookingId: string;
   try {
-    const b = await createBookingRequest({ vehicleId: d.vehicleId, customerId: user.id, start: d.start, end: d.end, guests: d.guests, pets: d.pets === "1", extras, promoCode: d.promo || null, message: d.message });
+    const b = await createBookingRequest({ vehicleId: d.vehicleId, customerId: user.id, start: d.start, end: d.end, guests: d.guests, pets: d.pets === "1", extras, promoCode: d.promo || null, message: d.message, expectedTotalCents: d.expectedTotal });
     bookingId = b.id;
     const v = await getVehicle(d.vehicleId);
     await q("INSERT INTO analytics_events(name, path, visitor_hash, vehicle_id, booking_id, value_cents) VALUES ('request_submitted', $1, 'server', $2, $3, $4)", [`/book/${v?.slug}`, d.vehicleId, b.id, b.total_cents]);

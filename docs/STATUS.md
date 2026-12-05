@@ -6,6 +6,8 @@
 
 **Assignment #005 (Dec 5, 2026):** owner can now switch online booking on/off (enforced on the live site, with a status panel listing what's still missing), add "when applicable" after-trip fees, reorder photos, and edit the fuel/propane rule. The proposed defaults ($1,000 deposit, 100 mi/night, $0.45/mi, unlimited generator, $30/night pet fee, $100 dumping fee, fuel/propane rule, owner approval) are filled in as **unapproved drafts**. The one owner list is [OWNER-CHECKLIST.md](OWNER-CHECKLIST.md).
 
+**Assignment #006 (Dec 5, 2026):** visual redesign (new logo and wordmark, white header, homepage pickup/return search, amenity-icon cards with "Available from", RV page with photo grid and facts, account and dashboard restyle, phone bottom bar). **Calendar & prices**: per-night prices, multi-select and range, set/adjust by %/$ /reset, blocking, last-minute discount, audit history; quotes itemize special rates, confirmed bookings keep their price and a changed quote is re-shown before a request is sent (unit, integration and 34 browser checks at desktop, 360 px and 412 px). **Photos**: folder upload with duplicate skipping and private full-size originals; the Outdoorsy import is an owner browser step (PHOTO-IMPORT.md) because Outdoorsy blocks this environment. Owner dashboard installs as its own phone app ("FOW Owner"). Launch order and every possible charge: [LAUNCH-SEQUENCE.md](LAUNCH-SEQUENCE.md).
+
 Legend: ✅ built and verified by automated tests · 🟢 built, verified manually or by one-off checks · 🟡 built, but depends on an external service not yet connected · ⬜ not built
 
 ## Scope decisions (owner, Assignment #002)

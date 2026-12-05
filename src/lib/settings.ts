@@ -107,6 +107,8 @@ export const DEFAULT_SETTINGS: AllSettings = {
     discountStacking: false,
     minLeadDays: 2,
     maxAdvanceDays: 365,
+    lastMinuteDays: 0,
+    lastMinuteBps: 0,
   },
   payment: {
     depositMethod: "authorization",

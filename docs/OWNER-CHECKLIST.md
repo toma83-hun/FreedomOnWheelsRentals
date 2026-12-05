@@ -10,12 +10,13 @@ Almost every item is a setting in the **owner dashboard** (`/admin`). No code ch
 
 ---
 
-## A. Photos (the biggest gap)
-- [ ] **Send the original photo files of the Fortis** (and of the Winnebago, if it will be listed): the ones you took, or ones you have written permission to use.
-  Outdoorsy blocks automated downloads, so we could not import them. Export them from your phone or camera, or download them yourself from the listing editor.
-  At least 1,200 px wide. Ideally 15–25 photos: exterior from several angles, living area with slides out, kitchen, bedroom, bathrooms, cockpit, storage, solar/inverter panel.
-  Either upload them in **Admin → Fleet → (RV) → Photos**, or send a folder and we run the importer.
-  Once they are in, we replace the drawings with real photos and finish the visual refresh.
+## A. Photos and listing text (the biggest gap)
+- [ ] **Import the Outdoorsy photos yourself, in one go** (Outdoorsy blocks downloads from our servers). Follow **PHOTO-IMPORT.md**:
+  open each listing in Chrome on a computer, paste the script into the browser console, and it downloads every photo at full size plus the listing text.
+  Then in **Admin → Fleet → (RV) → Photos**, press **Choose a folder** and select the downloaded folder. Duplicates are skipped automatically, full-size originals are kept privately, and web sizes are made.
+  Only use photos you took or have permission to use. Fortis: 56 photos, Winnebago: 19.
+- [ ] Choose the cover photo (strongest exterior) with the **Cover / move up** buttons. The first photo is used on the homepage and cards.
+- [ ] Compare the downloaded `rv-listing-text.txt` with the description, specs and amenities in the dashboard, and correct anything that differs.
 
 ## B. Confirm the draft settings (dashboard, about 20 minutes)
 Each line shows what is filled in now. Change anything that's wrong, then tick the approval box.
@@ -53,7 +54,12 @@ Each line shows what is filled in now. Change anything that's wrong, then tick t
 - [ ] Public phone and email (both empty now). Street address stays private unless you fill it in. Service areas: remove any that aren't true.
 - [ ] Hours (optional) and social links (optional).
 
-**Availability** is managed by hand: **Admin → Calendar**. Block dates you're using yourself or that are booked on a marketplace.
+**Admin → Calendar & prices** (daily pricing and availability, works on your phone)
+- [ ] Tap days (or switch to **Range**) and set a price for those nights, adjust them by % or $, block them, or reset them to your standard rates. A day's own price always beats general rules. Changes are live immediately.
+- [ ] Block dates you're using yourself or that are booked on a marketplace. Calendars are kept in step by hand.
+- [ ] Optional: a last-minute discount (Admin → Pricing): % off for nights starting within N days. Off by default.
+- Confirmed bookings keep the price they were approved at. A guest whose quote changed while viewing is asked to review the new total.
+- [ ] On your phone, open `/admin`, then Chrome menu ⋮ → **Add to Home screen / Install app**. It opens like an app ("FOW Owner").
 
 ## C. Documents to approve (ideally after a lawyer's review)
 - [ ] **Rental agreement** (Admin → Agreements): edit, then press Approve. Guests can't sign on the live site until you do.

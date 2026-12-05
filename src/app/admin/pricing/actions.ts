@@ -81,6 +81,7 @@ export const savePolicy = adminAction(async (admin, fd) => {
   await saveSettings("pricing", {
     reservationPaymentBps: pctToBps(fd, "reservation_pct"), balanceDueDaysBefore: int(fd, "balance_days") ?? 14, returningCustomerBps: pctToBps(fd, "returning_pct"),
     lengthOfStayDiscounts: los, discountStacking: bool(fd, "stacking"), minLeadDays: int(fd, "min_lead") ?? 1, maxAdvanceDays: int(fd, "max_advance") ?? 365,
+    lastMinuteDays: int(fd, "last_minute_days") ?? 0, lastMinuteBps: pctToBps(fd, "last_minute_pct"),
   });
   await saveSettings("site", { pricingConfirmed: bool(fd, "pricing_confirmed") });
   await audit(admin.id, "settings.pricing", "settings", "pricing");

@@ -24,14 +24,7 @@ loadEnv();
 const CATS = ["exterior", "interior", "amenity", "other"] as const;
 const MIN_WIDTH = 1200; // smaller than this looks soft as a hero on large screens
 
-async function aHash(buf: Buffer): Promise<bigint> {
-  const px = await sharp(buf).rotate().resize(8, 8, { fit: "fill" }).grayscale().raw().toBuffer();
-  const avg = px.reduce((s, v) => s + v, 0) / px.length;
-  let h = BigInt(0);
-  for (const v of px) h = (h << BigInt(1)) | (v >= avg ? BigInt(1) : BigInt(0));
-  return h;
-}
-const hamming = (a: bigint, b: bigint) => { let x = a ^ b, n = 0; while (x) { n += Number(x & BigInt(1)); x >>= BigInt(1); } return n; };
+import { aHash, hamming, hashToHex } from "../src/lib/photo-hash";
 
 export function parseName(file: string): { category: (typeof CATS)[number]; description: string } {
   const base = path.basename(file, path.extname(file)).replace(/^\d+[-_ ]*/, "");
@@ -90,8 +83,8 @@ async function main() {
     if (existing.has(x.file)) { console.log(`  already imported: ${x.file}`); continue; }
     const p = parseName(x.file);
     const alt = `${v.year} ${v.name}${p.description ? `: ${p.description.toLowerCase()}` : ""}`;
-    const m = await savePublicImage(new File([new Uint8Array(x.buf)], x.file), alt, "Owner photo");
-    await q("INSERT INTO vehicle_photos(vehicle_id, media_id, category, alt, sort_order) VALUES ($1,$2,$3,$4,$5)", [v.id, m.id, p.category, alt, ++order]);
+    const m = await savePublicImage(new File([new Uint8Array(x.buf)], x.file), alt, "Owner photo", { keepOriginal: true });
+    await q("INSERT INTO vehicle_photos(vehicle_id, media_id, category, alt, sort_order, phash) VALUES ($1,$2,$3,$4,$5,$6)", [v.id, m.id, p.category, alt, ++order, hashToHex(x.hash)]);
     added++;
     console.log(`  imported ${x.file} → ${p.category}, alt "${alt}"`);
   }

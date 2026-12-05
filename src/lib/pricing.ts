@@ -78,7 +78,12 @@ export type PricingSettings = {
   discountStacking: boolean;            // false = only the single largest discount applies
   minLeadDays: number;
   maxAdvanceDays: number;
+  lastMinuteDays?: number;              // pickup within N days of today earns lastMinuteBps off; 0/undefined = off
+  lastMinuteBps?: number;
 };
+
+/** Owner-set price for one night (Admin → Calendar). Beats every general rule for that night. */
+export type NightlyOverride = { night: string; price_cents: number };
 
 export type QuoteInput = {
   start: string;
@@ -108,7 +113,7 @@ export type Quote = {
   end: string;
   nights: number;
   minNights: number;
-  nightly: { date: string; cents: number; rule: string | null; weekend: boolean }[];
+  nightly: { date: string; cents: number; rule: string | null; weekend: boolean; override?: boolean }[];
   lines: QuoteLine[];
   rentalCents: number;
   feesCents: number;
@@ -149,6 +154,33 @@ export function ruleFor(date: string, vehicleId: string, rules: RateRule[]): Rat
   return best;
 }
 
+/**
+ * Price of one night. Order of precedence: owner's per-night override, then the highest-priority seasonal/holiday/event
+ * rule (its weekend price on Fri/Sat nights), then the RV's weekend rate, then the RV's base nightly rate.
+ * `defaultCents` is what the night would cost without an override (shown in the calendar and used by "reset").
+ */
+export function priceNight(date: string, vehicle: Pick<VehiclePricing, "id" | "base_nightly_cents" | "weekend_nightly_cents">, rules: RateRule[], overrides?: Map<string, number>) {
+  const rule = ruleFor(date, vehicle.id, rules);
+  const weekendNight = isWeekendNight(date);
+  let defaultCents: number, weekdayCents: number;
+  if (rule) {
+    const ruleBase = rule.nightly_cents ?? vehicle.base_nightly_cents;
+    weekdayCents = ruleBase;
+    defaultCents = weekendNight ? rule.weekend_nightly_cents ?? (rule.nightly_cents != null ? rule.nightly_cents : vehicle.weekend_nightly_cents ?? ruleBase) : ruleBase;
+  } else {
+    weekdayCents = vehicle.base_nightly_cents;
+    defaultCents = weekendNight ? vehicle.weekend_nightly_cents ?? vehicle.base_nightly_cents : vehicle.base_nightly_cents;
+  }
+  const o = overrides?.get(date);
+  const override = o != null;
+  const cents = override ? o : defaultCents;
+  return {
+    date, cents, defaultCents, override, rule: override ? null : rule?.name ?? null, ruleMinNights: rule?.min_nights ?? null,
+    // Only label a night as "weekend" when a distinct weekend price actually applies.
+    weekend: !override && weekendNight && cents !== weekdayCents,
+  };
+}
+
 export function validatePromo(p: Promo | null | undefined, vehicleId: string, start: string, nights: number): string | null {
   if (!p || !p.is_active) return "This promo code is not valid.";
   if (p.vehicle_id && p.vehicle_id !== vehicleId) return "This promo code does not apply to this RV.";
@@ -161,7 +193,7 @@ export function validatePromo(p: Promo | null | undefined, vehicleId: string, st
 
 export function calculateQuote(
   vehicle: VehiclePricing,
-  data: { rules: RateRule[]; fees: Fee[]; extras: Extra[]; taxes: Tax[]; promo?: Promo | null },
+  data: { rules: RateRule[]; fees: Fee[]; extras: Extra[]; taxes: Tax[]; promo?: Promo | null; overrides?: NightlyOverride[] },
   settings: PricingSettings,
   input: QuoteInput,
 ): Quote {
@@ -196,22 +228,11 @@ export function calculateQuote(
 
   // Nightly rates
   let minNights = vehicle.min_nights;
+  const overrides = new Map((data.overrides ?? []).map((o) => [o.night, o.price_cents]));
   const nightly = eachNight(input.start, input.end).map((date) => {
-    const rule = ruleFor(date, vehicle.id, data.rules);
-    const weekend = isWeekendNight(date);
-    let cents: number;
-    let weekdayCents: number;
-    if (rule) {
-      const ruleBase = rule.nightly_cents ?? vehicle.base_nightly_cents;
-      weekdayCents = ruleBase;
-      cents = weekend ? rule.weekend_nightly_cents ?? (rule.nightly_cents != null ? rule.nightly_cents : vehicle.weekend_nightly_cents ?? ruleBase) : ruleBase;
-      if (rule.min_nights && rule.min_nights > minNights) minNights = rule.min_nights;
-    } else {
-      weekdayCents = vehicle.base_nightly_cents;
-      cents = weekend ? vehicle.weekend_nightly_cents ?? vehicle.base_nightly_cents : vehicle.base_nightly_cents;
-    }
-    // Only label a night as "weekend" when a distinct weekend price actually applies.
-    return { date, cents, rule: rule?.name ?? null, weekend: weekend && cents !== weekdayCents };
+    const n = priceNight(date, vehicle, data.rules, overrides);
+    if (n.ruleMinNights && n.ruleMinNights > minNights) minNights = n.ruleMinNights;
+    return { date, cents: n.cents, rule: n.rule, weekend: n.weekend, override: n.override };
   });
   if (nights < minNights) errors.push(`These dates require a minimum of ${minNights} nights.`);
   if (vehicle.max_nights && nights > vehicle.max_nights) errors.push(`Maximum rental length is ${vehicle.max_nights} nights.`);
@@ -221,7 +242,7 @@ export function calculateQuote(
   // Group consecutive identical rates for a readable breakdown
   const groups = new Map<string, { count: number; cents: number; label: string }>();
   for (const n of nightly) {
-    const label = n.rule ? `${n.rule}${n.weekend ? " (weekend)" : ""}` : n.weekend ? "Weekend nights" : "Nightly rate";
+    const label = n.override ? "Special nightly rate" : n.rule ? `${n.rule}${n.weekend ? " (weekend)" : ""}` : n.weekend ? "Weekend nights" : "Nightly rate";
     const k = `${label}|${n.cents}`;
     const g = groups.get(k) ?? { count: 0, cents: n.cents, label };
     g.count++;
@@ -235,6 +256,10 @@ export function calculateQuote(
   const discounts: QuoteLine[] = [];
   const los = [...settings.lengthOfStayDiscounts].sort((a, b) => b.minNights - a.minNights).find((d) => nights >= d.minNights);
   if (los && los.bps > 0) discounts.push({ code: "los", kind: "discount", label: `${los.minNights}+ night discount`, detail: `${los.bps / 100}%`, amountCents: -Math.round((rentalCents * los.bps) / 10000), taxable: true });
+  // Last-minute discount: only on nights that still use the general rates (a per-night price the owner set is final).
+  const lmBase = nightly.filter((n) => !n.override).reduce((s, n) => s + n.cents, 0);
+  if (settings.lastMinuteDays && settings.lastMinuteBps && settings.lastMinuteBps > 0 && lead >= 0 && lead <= settings.lastMinuteDays && lmBase > 0)
+    discounts.push({ code: "last_minute", kind: "discount", label: "Last-minute discount", detail: `${settings.lastMinuteBps / 100}%`, amountCents: -Math.round((lmBase * settings.lastMinuteBps) / 10000), taxable: true });
   if (input.returningCustomer && settings.returningCustomerBps > 0) discounts.push({ code: "returning", kind: "discount", label: "Returning guest discount", detail: `${settings.returningCustomerBps / 100}%`, amountCents: -Math.round((rentalCents * settings.returningCustomerBps) / 10000), taxable: true });
   let promo: Quote["promo"] = null;
   let promoError: string | null = null;

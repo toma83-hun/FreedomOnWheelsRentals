@@ -3,12 +3,13 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { submitRequest } from "./actions";
 
-export function RequestForm(props: { vehicleId: string; start: string; end: string; pets: boolean; extras: { id: string; qty: number }[]; promo: string; user: { name: string; phone: string }; holdHours: number; autoConfirm: boolean }) {
+export function RequestForm(props: { vehicleId: string; expectedTotalCents: number; start: string; end: string; pets: boolean; extras: { id: string; qty: number }[]; promo: string; user: { name: string; phone: string }; holdHours: number; autoConfirm: boolean }) {
   const [s, action, pending] = useActionState(submitRequest, null);
   return (
     <form action={action} className="card space-y-5 p-6">
       <input type="hidden" name="vehicleId" value={props.vehicleId} />
       <input type="hidden" name="start" value={props.start} />
+      <input type="hidden" name="expectedTotal" value={props.expectedTotalCents} />
       <input type="hidden" name="end" value={props.end} />
       <input type="hidden" name="promo" value={props.promo} />
       <input type="hidden" name="pets" value={props.pets ? "1" : ""} />

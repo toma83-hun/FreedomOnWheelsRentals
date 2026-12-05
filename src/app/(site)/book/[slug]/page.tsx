@@ -37,7 +37,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
           ) : !quote.ok ? (
             <div className="card p-6"><p className="font-semibold text-red-800">We can't create a request for these dates:</p><ul className="mt-2 list-disc pl-5 text-sm text-red-800">{quote.errors.map((e) => <li key={e}>{e}</li>)}</ul><Link className="btn btn-ghost mt-4" href={`/rvs/${slug}#book`}>Choose different dates</Link></div>
           ) : (
-            <RequestForm vehicleId={v.id} start={quote.start} end={quote.end} pets={sp.pets === "1"} extras={extras} promo={sp.promo ?? ""} user={{ name: user.name, phone: user.phone ?? "" }}
+            <RequestForm vehicleId={v.id} expectedTotalCents={quote.totalCents} start={quote.start} end={quote.end} pets={sp.pets === "1"} extras={extras} promo={sp.promo ?? ""} user={{ name: user.name, phone: user.phone ?? "" }}
               holdHours={s.booking.holdHours} autoConfirm={s.booking.autoConfirm} />
           )}
         </div>

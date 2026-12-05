@@ -15,20 +15,21 @@ export default async function Account() {
   const upcoming = bookings.filter((b) => ["requested", "approved", "confirmed", "in_progress"].includes(b.status));
   const past = bookings.filter((b) => !upcoming.includes(b));
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="text-sm text-muted">Signed in as {user.email}</p><h1 className="text-4xl font-semibold text-forest-900">Hi, {user.name.split(" ")[0]}</h1></div>
-        <div className="flex gap-2">{user.role === "admin" && <Link href="/admin" className="btn btn-dark">Owner dashboard</Link>}<Link href="/logout" className="btn btn-ghost">Sign out</Link></div>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-forest-950 px-6 py-7 text-white sm:px-8">
+        <div><p className="text-sm text-sand-300">{user.email}</p><h1 className="mt-1 text-3xl text-white sm:text-4xl">Hi, {user.name.split(" ")[0]}</h1></div>
+        <div className="flex gap-2">{user.role === "admin" && <Link href="/admin" className="btn bg-white text-forest-900 hover:bg-sand-50">Owner dashboard</Link>}<Link href="/logout" className="btn border border-white/30 text-white hover:bg-white/10">Sign out</Link></div>
       </div>
-      <section className="mt-10" aria-labelledby="up-h">
-        <h2 id="up-h" className="text-2xl font-semibold text-forest-900">Your trips</h2>
+      <section className="mt-8" aria-labelledby="up-h">
+        <h2 id="up-h" className="text-2xl text-forest-950">Your trips</h2>
         {upcoming.length === 0 ? (
-          <div className="card mt-4 p-6"><p className="text-muted">No upcoming trips yet.</p><Link href="/rvs" className="btn btn-primary mt-4">Find your RV</Link></div>
+          <div className="card mt-4 flex flex-wrap items-center justify-between gap-4 p-6"><p className="text-muted">No upcoming trips yet. Pick your dates to see live availability.</p><Link href="/rvs" className="btn btn-primary">Find your RV</Link></div>
         ) : (
           <ul className="mt-4 space-y-3">{upcoming.map((b) => (
-            <li key={b.id}><Link href={`/account/bookings/${b.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-5 transition hover:shadow-lg">
-              <div><p className="font-semibold text-forest-900">{b.vname}</p><p className="text-sm text-muted">{prettyDate(b.start_date)} → {prettyDate(b.end_date)} · {b.ref}</p></div>
-              <div className="flex items-center gap-3"><StatusBadge status={b.status} /><span className="font-semibold tabular-nums">{usd(b.total_cents)}</span></div>
+            <li key={b.id}><Link href={`/account/bookings/${b.id}`} className="card flex items-center gap-4 p-4 transition hover:shadow-[var(--shadow-lift)] sm:p-5">
+              <span className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-sand-100 text-forest-950"><span className="text-[0.65rem] font-semibold uppercase tracking-wider text-sunset-700">{prettyDate(b.start_date, { month: "short" })}</span><span className="font-display text-2xl leading-none">{Number(b.start_date.slice(8, 10))}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold text-forest-950">{b.vname}</span><span className="block text-sm text-muted">{prettyDate(b.start_date)} → {prettyDate(b.end_date)}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted"><StatusBadge status={b.status} />Ref {b.ref}</span></span>
+              <span className="hidden font-semibold tabular-nums text-forest-950 sm:block">{usd(b.total_cents)}</span>
             </Link></li>))}</ul>
         )}
         {past.length > 0 && (
@@ -37,7 +38,7 @@ export default async function Account() {
           </details>
         )}
       </section>
-      <div className="mt-12 grid gap-6 md:grid-cols-2">
+      <div className="mt-10 grid gap-6 md:grid-cols-2">
         <section className="card p-6"><h2 className="text-xl font-semibold text-forest-900">Profile</h2><ProfileForm name={user.name} phone={user.phone ?? ""} marketing={user.marketing_consent} /></section>
         <section className="card space-y-6 p-6">
           <div><h2 className="text-xl font-semibold text-forest-900">Trip notifications</h2><p className="mt-1 text-sm text-muted">Get updates on this device. We'll always email you too.</p><div className="mt-3"><PushToggle vapid={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} /></div></div>

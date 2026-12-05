@@ -2,12 +2,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { HeroArt } from "@/components/brand";
 import { VehicleCard } from "@/components/vehicle-card";
+import { AvailabilitySearch } from "@/components/availability-search";
+import { Icon } from "@/components/amenity-icon";
 import { JsonLd } from "@/components/ui";
 import { listActiveVehicles } from "@/lib/booking";
-import { getBlocks, mediaUrl, publishedPosts, publishedTestimonials, vehiclePhotos } from "@/lib/content";
+import { mediaUrl, publishedPosts, publishedTestimonials, vehiclePhotos } from "@/lib/content";
 import { getSettings } from "@/lib/settings";
+import { nextAvailable } from "@/lib/storefront";
+import { addDays, todayLA } from "@/lib/dates";
 import { localBusinessJsonLd, pageMeta } from "@/lib/seo";
-
 
 export async function generateMetadata() {
   return pageMeta({
@@ -19,127 +22,102 @@ export async function generateMetadata() {
 
 const DESTINATIONS = [
   { name: "Joshua Tree", note: "Desert stargazing", slug: "joshua-tree-rv-trip-from-san-diego" },
-  { name: "Southern California beaches", note: "Coastal camping" },
   { name: "Big Bear", note: "Mountain lakes & pines" },
-  { name: "Yosemite", note: "Granite giants" },
-  { name: "Grand Canyon", note: "Classic road trip" },
-  { name: "Zion", note: "Red-rock canyons" },
+  { name: "SoCal beaches", note: "Coastal camping" },
+  { name: "Zion & Grand Canyon", note: "Red-rock road trip" },
 ];
 
 export default async function Home() {
-  const [s, vehicles, blocks, guides, testimonials] = await Promise.all([getSettings(), listActiveVehicles(), getBlocks("home."), publishedPosts("guide"), publishedTestimonials(3)]);
+  const [s, vehicles, guides, testimonials] = await Promise.all([getSettings(), listActiveVehicles(), publishedPosts("guide"), publishedTestimonials(3)]);
   const photos = await vehiclePhotos(vehicles.map((v) => v.id));
+  const available = await Promise.all(vehicles.map((v) => nextAvailable(v, s.pricing.minLeadDays)));
   const guideSlugs = new Set(guides.map((g) => g.slug));
   const lead = vehicles[0];
-  const leadPhoto = lead ? photos.find((p) => p.vehicle_id === lead.id) : undefined;
-  const leadTitle = lead ? `${lead.year ?? ""} ${lead.name}`.trim() : null;
+  // Hero: the cover photo the owner chose (first photo, ideally an exterior). Illustration only until real photos exist.
+  const leadPhoto = lead ? photos.find((p) => p.vehicle_id === lead.id && p.category === "exterior") ?? photos.find((p) => p.vehicle_id === lead.id) : undefined;
+  const today = todayLA();
   const checkHref = vehicles.length === 1 ? `/rvs/${lead.slug}#availability` : "/rvs";
   return (
     <>
       <JsonLd data={localBusinessJsonLd(s.business)} />
-      {/* HERO */}
+      {/* HERO + SEARCH */}
       <section className="relative isolate overflow-hidden bg-forest-950">
         {leadPhoto
           ? <Image src={mediaUrl(leadPhoto.storage_key)} alt={leadPhoto.alt} fill priority fetchPriority="high" sizes="100vw" className="-z-10 object-cover" />
           : <HeroArt className="absolute inset-0 -z-10 h-full w-full" />}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-forest-950/90 via-forest-950/55 to-forest-950/10" />
-        <div className="mx-auto flex min-h-[70svh] max-w-7xl flex-col justify-center px-4 py-14 sm:px-6 sm:py-20">
-          <p className="animate-rise text-xs font-semibold uppercase tracking-[0.28em] text-gold-400">{lead?.vehicle_class ?? "Motorhome rental"} · Pickup in {s.business.locality}, California</p>
-          <h1 className="animate-rise mt-4 max-w-3xl text-4xl font-semibold leading-[1.06] text-white [animation-delay:80ms] sm:text-6xl lg:text-7xl">{leadTitle ? <>Rent our {leadTitle}</> : (blocks["home.hero.title"] ?? s.business.slogan)}</h1>
-          <p className="animate-rise mt-5 max-w-xl text-lg leading-relaxed text-sand-100/90 [animation-delay:160ms]">{lead ? `Book directly with the owner.${lead.sleeps ? ` Sleeps ${lead.sleeps}.` : ""} Pick up in ${s.business.locality}, North County San Diego, and head anywhere in Southern California and beyond.` : blocks["home.hero.subtitle"]}</p>
-          <div className="animate-rise mt-8 flex flex-wrap gap-3 [animation-delay:240ms]">
-            <Link href={checkHref} className="btn btn-primary text-base">Check availability</Link>
-            <Link href="/how-it-works" className="btn border border-white/40 text-white hover:bg-white/10">How booking works</Link>
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-forest-950/85 via-forest-950/35 to-forest-950/25 sm:bg-gradient-to-r sm:from-forest-950/85 sm:via-forest-950/40 sm:to-transparent" />
+        <div className="mx-auto flex min-h-[34rem] max-w-7xl flex-col justify-end px-4 pb-8 pt-24 sm:min-h-[38rem] sm:px-6 sm:pb-12 lg:min-h-[40rem]">
+          <p className="animate-rise text-xs font-semibold uppercase tracking-[0.26em] text-gold-400">Owner-operated · {s.business.locality}, California</p>
+          <h1 className="animate-rise mt-3 max-w-2xl text-[2.4rem] leading-[1.05] text-white [animation-delay:80ms] sm:text-6xl">Luxury motorhome rentals, direct from the owner.</h1>
+          <p className="animate-rise mt-4 max-w-lg text-base text-sand-100/90 [animation-delay:140ms] sm:text-lg">Pick up in North County San Diego. Live availability, an itemized quote, and the owner on hand for your handover.</p>
+          <div className="animate-rise mt-7 max-w-4xl [animation-delay:200ms]">
+            <AvailabilitySearch vehicles={vehicles.map((v) => ({ slug: v.slug, name: `${v.year ?? ""} ${v.name}`.trim() }))} today={today} minNights={lead?.min_nights ?? 1} earliest={addDays(today, s.pricing.minLeadDays)} />
           </div>
-          <ul className="animate-rise mt-10 grid max-w-2xl grid-cols-2 gap-3 text-sm text-sand-100 [animation-delay:320ms] sm:grid-cols-4">
-            {["Direct from the owner", "Itemized pricing", "Owner approves every trip", "Personal handover"].map((t) => (
-              <li key={t} className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-gold-400" />{t}</li>
-            ))}
-          </ul>
         </div>
       </section>
+
+      {/* TRUST STRIP */}
+      <div className="border-b border-line bg-white">
+        <ul className="no-scrollbar mx-auto flex max-w-7xl gap-8 overflow-x-auto px-4 py-4 text-sm text-forest-800 sm:justify-between sm:px-6">
+          {[["check", "Book direct, no marketplace fees"], ["satellite", "Starlink & solar for off-grid trips"], ["pin", `Pickup in ${s.business.locality}`], ["people", "Owner approves & hands over every trip"]].map(([i, t]) => (
+            <li key={t} className="flex shrink-0 items-center gap-2"><Icon name={i as "check"} className="h-4 w-4 text-sunset-600" />{t}</li>
+          ))}
+        </ul>
+      </div>
 
       {/* FLEET */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6" aria-labelledby="fleet-h">
+      <section className="section" aria-labelledby="fleet-h">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">The fleet</p>
-            <h2 id="fleet-h" className="mt-2 text-4xl font-semibold text-forest-900">{vehicles.length > 1 ? "Motorhomes we own, maintain and love" : "The motorhome we own, maintain and love"}</h2>
-          </div>
-          {vehicles.length > 1 && <Link href="/rvs" className="text-sm font-semibold text-forest-800 underline-offset-4 hover:underline">View all RVs →</Link>}
+          <div><p className="eyebrow">The fleet</p><h2 id="fleet-h" className="mt-2 text-3xl text-forest-950 sm:text-4xl">{vehicles.length > 1 ? "Choose your motorhome" : "Your motorhome"}</h2></div>
+          {vehicles.length > 1 && <Link href="/rvs" className="text-sm font-semibold text-forest-800 underline-offset-4 hover:underline">All RVs →</Link>}
         </div>
-        <div className={`mt-10 grid gap-8 ${vehicles.length > 1 ? "md:grid-cols-2" : "max-w-3xl"}`}>
-          {vehicles.map((v, i) => <VehicleCard key={v.id} v={v} photo={photos.find((p) => p.vehicle_id === v.id)} priority={i === 0} showPrice={s.site.pricingConfirmed} />)}
-        </div>
-      </section>
-
-      {/* WHY DIRECT */}
-      <section className="bg-forest-900 text-sand-100" aria-labelledby="why-h">
-        <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-400">Why book direct</p>
-            <h2 id="why-h" className="mt-2 text-4xl font-semibold text-white">{blocks["home.why.title"] ?? "Book direct. Travel better."}</h2>
-            <p className="mt-5 max-w-md text-lg leading-relaxed text-sand-200">You deal with the people who own and maintain your motorhome — from your first question to the moment you hand back the keys.</p>
-          </div>
-          <dl className="grid gap-6 sm:grid-cols-2">
-            {[
-              ["No marketplace fees", "Book on our own website and there's no third-party service fee added to your total."],
-              ["Every fee up front", "See an itemized quote — nightly rates, fees, taxes and deposit — before you request."],
-              ["One point of contact", "Talk directly with the owner about your route, campgrounds and questions."],
-              ["Equipped for off-grid", "Starlink, solar and serious battery power for remote campsites."],
-            ].map(([t, d]) => (
-              <div key={t} className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
-                <dt className="font-display text-xl font-semibold text-white">{t}</dt>
-                <dd className="mt-2 text-sm leading-relaxed text-sand-200">{d}</dd>
-              </div>
-            ))}
-          </dl>
+        <div className={`mt-8 grid gap-6 ${vehicles.length > 1 ? "lg:grid-cols-2" : ""}`}>
+          {vehicles.map((v, i) => <VehicleCard key={v.id} v={v} wide={vehicles.length === 1} photo={photos.find((p) => p.vehicle_id === v.id)} priority={i === 0 && !leadPhoto} showPrice={s.site.pricingConfirmed} available={available[i]} />)}
         </div>
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6" aria-labelledby="how-h">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">Simple & transparent</p>
-        <h2 id="how-h" className="mt-2 text-4xl font-semibold text-forest-900">Three steps to the open road</h2>
-        <ol className="mt-10 grid gap-6 md:grid-cols-3">
-          {[
-            ["Pick your dates", "Check live availability and see your full itemized quote instantly."],
-            ["Request & get approved", "Send a request — your dates are held while we personally review it."],
-            ["Pay securely & go", "Once approved, pay online with a secure payment link, sign your agreement and hit the road."],
-          ].map(([t, d], i) => (
-            <li key={t} className="card p-7">
-              <span className="font-display text-5xl font-semibold text-sunset-700" aria-hidden="true">0{i + 1}</span>
-              <h3 className="mt-4 text-xl font-semibold text-forest-900">{t}</h3>
-              <p className="mt-2 text-muted">{d}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* DESTINATIONS */}
-      <section className="bg-sand-100" aria-labelledby="dest-h">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sunset-700">Where to go</p>
-          <h2 id="dest-h" className="mt-2 text-4xl font-semibold text-forest-900">Road trips from San Diego</h2>
-          <ul className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
-            {DESTINATIONS.map((d) => {
-              const inner = (<><span className="font-display text-xl font-semibold text-forest-900 sm:text-2xl">{d.name}</span><span className="mt-1 block text-sm text-muted">{d.note}</span></>);
-              return (
-                <li key={d.name} className="rounded-2xl border border-sand-300/60 bg-gradient-to-br from-white to-sand-50 p-6">
-                  {d.slug && guideSlugs.has(d.slug) ? <Link href={`/guides/${d.slug}`} className="block">{inner}<span className="mt-3 block text-sm font-semibold text-sunset-700">Read the guide →</span></Link> : inner}
-                </li>
-              );
-            })}
-          </ul>
-          {guides.length > 0 && <p className="mt-6 text-sm text-muted"><Link className="underline" href="/guides">Browse travel guides</Link></p>}
+      <section className="bg-forest-950 text-sand-100" aria-labelledby="how-h">
+        <div className="section grid gap-10 lg:grid-cols-[0.9fr_2fr] lg:items-start">
+          <div><p className="eyebrow !text-gold-400">How it works</p><h2 id="how-h" className="mt-2 text-3xl text-white sm:text-4xl">Simple, transparent, personal.</h2>
+            <Link href="/how-it-works" className="mt-5 inline-block text-sm font-semibold text-gold-400 underline-offset-4 hover:underline">Booking details →</Link></div>
+          <ol className="grid gap-6 sm:grid-cols-3">
+            {[
+              ["Choose dates", "See live availability and an itemized quote: every night, fee and the refundable deposit."],
+              ["Request", "Nothing is charged to ask. Your dates are held while the owner reviews your request."],
+              ["Pay & go", "Once approved, pay securely online, sign the agreement and meet the owner at pickup."],
+            ].map(([t, d], i) => (
+              <li key={t} className="border-t border-white/15 pt-5">
+                <span className="font-display text-sm text-gold-400" aria-hidden="true">0{i + 1}</span>
+                <h3 className="mt-2 text-xl text-white">{t}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-sand-200">{d}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      {/* TESTIMONIALS — only real, permission-confirmed reviews */}
+      {/* DESTINATIONS */}
+      <section className="section" aria-labelledby="dest-h">
+        <p className="eyebrow">Where to go</p>
+        <h2 id="dest-h" className="mt-2 text-3xl text-forest-950 sm:text-4xl">Road trips from San Diego</h2>
+        <ul className="no-scrollbar -mx-4 mt-8 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
+          {DESTINATIONS.map((d) => {
+            const inner = (<><span className="font-display text-xl text-forest-950">{d.name}</span><span className="mt-1 block text-sm text-muted">{d.note}</span>{d.slug && guideSlugs.has(d.slug) && <span className="mt-4 block text-sm font-semibold text-sunset-700">Read the guide →</span>}</>);
+            return (
+              <li key={d.name} className="min-w-[70%] snap-start rounded-2xl border border-line bg-gradient-to-br from-sand-50 to-white p-6 sm:min-w-0">
+                {d.slug && guideSlugs.has(d.slug) ? <Link href={`/guides/${d.slug}`} className="block">{inner}</Link> : inner}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* TESTIMONIALS: only real, permission-confirmed reviews */}
       {testimonials.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6" aria-labelledby="rev-h">
-          <h2 id="rev-h" className="text-4xl font-semibold text-forest-900">What guests say</h2>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <section className="section pt-0" aria-labelledby="rev-h">
+          <h2 id="rev-h" className="text-3xl text-forest-950 sm:text-4xl">What guests say</h2>
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
             {testimonials.map((t) => (
               <figure key={t.id} className="card p-7">
                 {t.rating && <p className="text-gold-400" aria-label={`${t.rating} out of 5 stars`}>{"★".repeat(t.rating)}</p>}
@@ -152,11 +130,10 @@ export default async function Home() {
       )}
 
       {/* CTA */}
-      <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6">
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-sunset-500 to-sunset-600 px-8 py-14 text-white sm:px-14">
-          <h2 className="max-w-2xl text-4xl font-semibold">Ready when you are.</h2>
-          <p className="mt-3 max-w-xl text-lg text-white/90">Check live availability for your dates. No account needed to look.</p>
-          <Link href={checkHref} className="btn mt-8 bg-white text-sunset-700 hover:bg-sand-50">Check availability</Link>
+      <section className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-sand-100 px-6 py-10 sm:flex-row sm:items-center sm:px-12">
+          <div><h2 className="text-2xl text-forest-950 sm:text-3xl">Ready when you are.</h2><p className="mt-2 text-muted">Live availability. No account needed to look.</p></div>
+          <Link href={checkHref} className="btn btn-primary">Check your dates</Link>
         </div>
       </section>
     </>

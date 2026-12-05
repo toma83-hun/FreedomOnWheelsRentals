@@ -21,7 +21,8 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   slug: string; minNights: number; petsAllowed: boolean | null; deliveryOffered: boolean; extras: Extra[]; pricingConfirmed: boolean; showGenerator: boolean;
   initialStart?: string; initialEnd?: string; bookingOpen?: boolean;
 }) {
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)); });
+  // Opens on the month of the dates chosen in the homepage search, if any.
+  const [month, setMonth] = useState(() => { if (initialStart) return new Date(`${initialStart.slice(0, 7)}-01T00:00:00Z`); const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)); });
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
   const [asOf, setAsOf] = useState<string | null>(null);
   const [availError, setAvailError] = useState<string | null>(null);
@@ -104,7 +105,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   return (
     <div className="card p-5 sm:p-6" id="book">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-forest-900">Dates & quote</h2>
+        <h2 className="text-xl text-forest-950">Your dates</h2>
         <div className="flex gap-1">
           <button type="button" aria-label="Previous month" className="h-10 w-10 rounded-full hover:bg-sand-100" onClick={() => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() - 1, 1)))}>‹</button>
           <button type="button" aria-label="Next month" className="h-10 w-10 rounded-full hover:bg-sand-100" onClick={() => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)))}>›</button>

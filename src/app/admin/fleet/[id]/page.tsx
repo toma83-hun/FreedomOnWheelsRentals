@@ -7,6 +7,7 @@ import { q } from "@/lib/db";
 import { mediaUrl, vehiclePhotos } from "@/lib/content";
 import { AdminPage, Check, Field, Panel, Submit, dollars } from "../../_ui";
 import { saveVehicle, uploadPhotos, updatePhoto } from "../actions";
+import { BulkPhotoUpload } from "./bulk-upload";
 
 export const metadata = { title: "Edit RV" };
 
@@ -74,7 +75,9 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
                 <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="save">Save</button>{i > 0 && <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="up" aria-label="Move earlier">←</button>}{i < photos.length - 1 && <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="down" aria-label="Move later">→</button>}{i > 0 ? <button className="rounded-lg bg-sand-100 px-2 text-xs" name="op" value="first">Make cover</button> : <span className="rounded-lg bg-forest-100 px-2 text-xs leading-6 text-forest-900">Cover</span>}<button className="rounded-lg px-2 text-xs text-red-700" name="op" value="delete">Delete</button></div>
             </form>
           </li>))}</ul>
-        <form action={uploadPhotos} className="mt-5 space-y-3 rounded-xl bg-sand-100 p-4">
+        <div className="mt-5"><BulkPhotoUpload vehicleId={v.id} /></div>
+        <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-forest-800">Upload a few photos with a description</summary>
+        <form action={uploadPhotos} className="mt-3 space-y-3 rounded-xl bg-sand-100 p-4">
           <input type="hidden" name="id" value={v.id} />
           <FileInput name="photos" multiple accept="image/jpeg,image/png,image/webp,image/heic" className="input" required aria-label="Photos" />
           <div className="grid gap-3 sm:grid-cols-[1fr_160px]"><input className="input" name="alt" placeholder="Describe the photo, e.g. 'King bed in rear bedroom of the Fortis 33HB'" required aria-label="Alt text" />
@@ -82,7 +85,8 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
           <Check name="authorized" label="I own these photos or have permission to use them" />
           <Submit>Upload photos</Submit>
           <p className="text-xs text-muted">Up to 11 MB per upload (usually 2–3 phone photos). Photos are resized, converted to WebP and stripped of location metadata automatically.</p>
-        </form>
+        </form></details>
+        <p className="mt-3 text-xs text-muted">Every photo is optimized for phones and desktops automatically; a full-resolution copy without location data is kept privately. Use ← → to reorder and “Make cover” for the main photo (homepage and listing).</p>
       </Panel>
     </AdminPage>
   );

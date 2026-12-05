@@ -36,6 +36,8 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
             <Field label="Returning guest discount (%)" name="returning_pct" type="number" step="0.01" defaultValue={s.pricing.returningCustomerBps / 100} hint="0 = off" />
             <Field label="Minimum notice (days)" name="min_lead" type="number" defaultValue={s.pricing.minLeadDays} />
             <Field label="Book up to (days ahead)" name="max_advance" type="number" defaultValue={s.pricing.maxAdvanceDays} />
+            <Field label="Last-minute discount (%)" name="last_minute_pct" type="number" step="0.01" defaultValue={(s.pricing.lastMinuteBps ?? 0) / 100} hint="0 = off. Not applied to nights with a custom calendar price" />
+            <Field label="…for pickups within (days)" name="last_minute_days" type="number" defaultValue={s.pricing.lastMinuteDays ?? 0} />
             <Field label="Length-of-stay discounts" name="los" textarea rows={3} defaultValue={s.pricing.lengthOfStayDiscounts.map((d) => `${d.minNights}: ${d.bps / 100}%`).join("\n")} hint="One per line, e.g. '7: 10%' (7+ nights get 10% off)" />
             <div className="sm:col-span-3"><Check name="stacking" label="Allow discounts to combine" defaultChecked={s.pricing.discountStacking} hint="Off = only the single largest discount applies" />
               <Check name="pricing_confirmed" label="Pricing confirmed — remove the 'preview pricing' notice" defaultChecked={s.site.pricingConfirmed} /></div>
