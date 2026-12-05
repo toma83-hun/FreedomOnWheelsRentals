@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { BookingWidget } from "@/components/booking-widget";
+import { MarketplaceRating } from "@/components/marketplace-rating";
 import { Breadcrumbs, JsonLd } from "@/components/ui";
 import { HeroArt } from "@/components/brand";
 import { AmenityIcon, Icon } from "@/components/amenity-icon";
@@ -112,6 +113,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <p className="eyebrow">{v.vehicle_class}</p>
           <h1 className="mt-2 text-3xl text-forest-950 sm:text-[2.6rem] sm:leading-tight">{title}</h1>
           {v.tagline && <p className="mt-2 text-lg text-muted">{v.tagline}</p>}
+          <MarketplaceRating r={v.marketplace_rating} />
           <ul className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-sm sm:grid-cols-4">
             {([
               v.sleeps ? ["people", "Sleeps", String(v.sleeps)] : null,

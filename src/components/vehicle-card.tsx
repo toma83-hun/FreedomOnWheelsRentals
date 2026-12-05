@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { RvPlaceholder } from "./brand";
 import { AmenityIcon, Icon } from "./amenity-icon";
+import { MarketplaceRating } from "./marketplace-rating";
 import { usd } from "@/lib/money";
 import { prettyDate } from "@/lib/dates";
 import type { Vehicle } from "@/lib/booking";
@@ -29,6 +30,7 @@ export function VehicleCard({ v, photo, priority = false, showPrice = false, ava
         )}
         <h3 className="mt-2 text-2xl text-forest-950 sm:text-[1.7rem]"><Link href={`/rvs/${v.slug}`} className="after:absolute after:inset-0 focus-visible:outline-none">{v.year} {v.name}</Link></h3>
         {v.tagline && <p className="mt-1.5 text-[0.95rem] leading-snug text-muted">{v.tagline}</p>}
+        {v.marketplace_rating && <div className="mt-3"><MarketplaceRating r={v.marketplace_rating} compact /></div>}
         <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-forest-800">
           {v.sleeps && <div className="flex items-center gap-1.5"><Icon name="people" className="h-4 w-4 text-muted" /><dt className="sr-only">Sleeps</dt><dd>Sleeps {v.sleeps}</dd></div>}
           {v.length_ft && <div className="flex items-center gap-1.5"><Icon name="ruler" className="h-4 w-4 text-muted" /><dt className="sr-only">Length</dt><dd>{Number(v.length_ft)} ft</dd></div>}

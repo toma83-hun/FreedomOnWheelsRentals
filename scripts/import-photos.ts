@@ -34,16 +34,12 @@ export function parseName(file: string): { category: (typeof CATS)[number]; desc
   return { category: cat, description: words ? words[0].toUpperCase() + words.slice(1) : "" };
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const dry = args.includes("--dry-run"), replace = args.includes("--replace");
-  const [slug, dir] = args.filter((a) => !a.startsWith("--"));
-  if (!slug || !dir) { console.error("Usage: npm run photos:import -- <vehicle-slug> <folder> [--dry-run] [--replace]"); process.exit(2); }
-
-  const { q, one, pool } = await import("../src/lib/db");
+/** Imports a folder of photos into one RV. Used by this CLI and by import-fleet-content.ts. Returns the number added. */
+export async function importPhotos(slug: string, dir: string, { dry = false, replace = false } = {}): Promise<number> {
+  const { q, one } = await import("../src/lib/db");
   const { savePublicImage, deletePublicImageFiles } = await import("../src/lib/media");
   const v = await one<{ id: string; name: string; year: number; is_active: boolean }>("SELECT id, name, year, is_active FROM vehicles WHERE slug=$1", [slug]);
-  if (!v) { console.error(`No vehicle with slug ${slug}`); process.exit(2); }
+  if (!v) throw new Error(`No vehicle with slug ${slug}`);
 
   const files = (await readdir(dir)).filter((f) => /\.(jpe?g|png|webp|heic|heif)$/i.test(f)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   type Item = { file: string; buf: Buffer; width: number; height: number; hash: bigint; dupOf?: string };
@@ -69,7 +65,7 @@ async function main() {
   for (const x of items.filter((i) => i.dupOf)) console.log(`  duplicate: ${x.file} (same picture as ${x.dupOf}; larger copy kept)`);
   const small = keep.filter((x) => x.width < MIN_WIDTH);
   for (const x of small) console.log(`  LOW RESOLUTION: ${x.file} is ${x.width}×${x.height}px (want ≥ ${MIN_WIDTH}px wide). Please supply the original.`);
-  if (dry) { for (const x of keep) { const p = parseName(x.file); console.log(`  would import ${x.file} → ${p.category}: "${p.description}" ${x.width}×${x.height}`); } await pool.end(); return; }
+  if (dry) { for (const x of keep) { const p = parseName(x.file); console.log(`  would import ${x.file} → ${p.category}: "${p.description}" ${x.width}×${x.height}`); } return 0; }
 
   if (replace) {
     const old = await q<{ id: string; media_id: string; storage_key: string }>("SELECT p.id, p.media_id, m.storage_key FROM vehicle_photos p JOIN media m ON m.id=p.media_id WHERE p.vehicle_id=$1", [v.id]);
@@ -89,7 +85,16 @@ async function main() {
     console.log(`  imported ${x.file} → ${p.category}, alt "${alt}"`);
   }
   console.log(`Done: ${added} imported. Publishing status unchanged (${v.is_active ? "published" : "not published"}).`);
-  await pool.end();
+  return added;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const [slug, dir] = args.filter((a) => !a.startsWith("--"));
+  if (!slug || !dir) { console.error("Usage: npm run photos:import -- <vehicle-slug> <folder> [--dry-run] [--replace]"); process.exit(2); }
+  const { pool } = await import("../src/lib/db");
+  try { await importPhotos(slug, dir, { dry: args.includes("--dry-run"), replace: args.includes("--replace") }); }
+  finally { await pool.end(); }
 }
 
 if (process.argv[1]?.endsWith("import-photos.ts")) main().catch((e) => { console.error(e); process.exit(1); });

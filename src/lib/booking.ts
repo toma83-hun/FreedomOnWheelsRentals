@@ -12,7 +12,9 @@ export type Vehicle = VehiclePricing & {
   vehicle_class: string | null; length_ft: string | null; sleeps: number | null; seatbelts: number | null;
   tagline: string | null; description: string; specs: Record<string, string>; amenities: string[];
   included_equipment: string[]; rules: Record<string, unknown>; is_active: boolean; data_verified: boolean;
-  turnaround_days: number; seo_title: string | null; seo_description: string | null; sort_order: number; owner_id: string | null;
+  turnaround_days: number; seo_title: string | null;
+  /** Rating from a marketplace, shown with plain-text attribution only (no link, no logo). */
+  marketplace_rating: { source: string; score: number; count: number; asOf: string } | null; seo_description: string | null; sort_order: number; owner_id: string | null;
 };
 
 export type BookingStatus = "requested" | "approved" | "confirmed" | "in_progress" | "completed" | "declined" | "cancelled" | "expired";

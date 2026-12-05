@@ -89,6 +89,8 @@ jobs:
           npm ci
           ENV_FILE="$RUNNER_TEMP/app.env" node scripts/migrate.mjs
           ENV_FILE="$RUNNER_TEMP/app.env" npx tsx scripts/seed.ts
+          # Owner's committed listing text and photos (content/): each version applied once, dashboard edits never overwritten.
+          STORAGE_DRIVER=s3 ENV_FILE="$RUNNER_TEMP/app.env" npx tsx --conditions=react-server scripts/import-fleet-content.ts
 
       - if: steps.cfg.outputs.ready == 'yes'
         name: Deploy the website (max 1 instance, scale to zero)

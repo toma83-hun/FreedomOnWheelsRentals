@@ -14,6 +14,17 @@ function parseSpecs(text: string): Record<string, string> {
   for (const line of text.split("\n")) { const i = line.indexOf(":"); if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
   return out;
 }
+/** Marketplace rating from the form; null (hidden) when the score is blank. */
+function parseRating(fd: FormData): { source: string; score: number; count: number; asOf: string } | null {
+  const raw = str(fd, "rating_score");
+  if (!raw) return null;
+  const score = Number(raw), count = int(fd, "rating_count"), source = str(fd, "rating_source", 40), asOf = str(fd, "rating_as_of");
+  if (!(score >= 0 && score <= 5)) throw new AdminInputError("Rating score must be between 0 and 5");
+  if (!count || count < 1) throw new AdminInputError("Enter the number of reviews the rating is based on");
+  if (!source) throw new AdminInputError("Name the marketplace the rating comes from");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) throw new AdminInputError("Enter the date you copied the rating");
+  return { source, score: Math.round(score * 100) / 100, count, asOf };
+}
 const lines = (t: string) => t.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 80);
 
 export const saveVehicle = adminAction(async (admin, fd) => {
@@ -24,7 +35,7 @@ export const saveVehicle = adminAction(async (admin, fd) => {
   await q(`UPDATE vehicles SET name=$2, slug=$3, year=$4, make=$5, model=$6, vehicle_class=$7, length_ft=$8, sleeps=$9, seatbelts=$10, tagline=$11, description=$12,
            specs=$13, amenities=$14, included_equipment=$15, rules=$16, is_active=$17, data_verified=$18, sort_order=coalesce($19, sort_order),
            base_nightly_cents=$20, weekend_nightly_cents=$21, min_nights=$22, max_nights=$23, turnaround_days=$24, included_miles_per_night=$25, extra_mile_cents=$26,
-           generator_hours_per_night=$27, extra_generator_hour_cents=$28, security_deposit_cents=$29, seo_title=$30, seo_description=$31, owner_id=coalesce(nullif($32,'')::uuid, owner_id), updated_at=now() WHERE id=$1`,
+           generator_hours_per_night=$27, extra_generator_hour_cents=$28, security_deposit_cents=$29, seo_title=$30, seo_description=$31, owner_id=coalesce(nullif($32,'')::uuid, owner_id), marketplace_rating=$33, updated_at=now() WHERE id=$1`,
     [id, str(fd, "name", 120), slug, int(fd, "year"), str(fd, "make", 60) || null, str(fd, "model", 60) || null, str(fd, "vehicle_class", 60) || null,
       str(fd, "length_ft") || null, int(fd, "sleeps"), int(fd, "seatbelts"), str(fd, "tagline", 200) || null, str(fd, "description", 20000),
       JSON.stringify(parseSpecs(str(fd, "specs", 10000))), JSON.stringify(lines(str(fd, "amenities", 5000))), JSON.stringify(lines(str(fd, "equipment", 5000))), JSON.stringify(rules),
@@ -32,7 +43,7 @@ export const saveVehicle = adminAction(async (admin, fd) => {
       cents(fd, "base_nightly") ?? 0, cents(fd, "weekend_nightly"), int(fd, "min_nights") ?? 1, int(fd, "max_nights"), int(fd, "turnaround_days") ?? 0,
       str(fd, "unlimited_miles") === "on" ? null : int(fd, "included_miles"), cents(fd, "extra_mile") ?? 0,
       str(fd, "unlimited_generator") === "on" ? null : int(fd, "generator_hours"), cents(fd, "extra_generator") ?? 0, cents(fd, "deposit") ?? 0,
-      str(fd, "seo_title", 120) || null, str(fd, "seo_description", 300) || null, str(fd, "owner_id")]);
+      str(fd, "seo_title", 120) || null, str(fd, "seo_description", 300) || null, str(fd, "owner_id"), JSON.stringify(parseRating(fd))]);
   await audit(admin.id, "vehicle.update", "vehicle", id, { active: bool(fd, "is_active") });
   revalidatePublic();
   return "Vehicle saved";
