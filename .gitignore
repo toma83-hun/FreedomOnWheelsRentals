@@ -61,3 +61,4 @@ cloud.env
 
 # Vitest report output
 /.vitest/
+review/

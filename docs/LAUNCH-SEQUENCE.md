@@ -15,7 +15,7 @@ Technical detail for each step: **CLOUD-DEPLOYMENT.md §4** (runbook) and **§3*
 | # | Step | Account / cost | Spending protection to set **before** using it |
 |---|------|----------------|------------------------------------------------|
 | 1 | Private GitHub repository (GITHUB-SETUP.md) | Free | Free plan, no payment method, so Actions stop at the free minutes |
-| 2 | Domain at Cloudflare Registrar | ≈ $10.44/year (*verify*); the **only** planned cost | Turn on 2-step verification. Decide on auto-renew deliberately. WHOIS privacy is free there |
+| 2 | Domain: **freedomonwheelsrentals.com** (owner already has it; confirm where it is registered and who controls its DNS) | Existing renewal cost only | Turn on 2-step verification. Decide on auto-renew deliberately. WHOIS privacy is free there |
 | 3 | Neon database (US West) | Free plan | **No payment method.** At the limit it suspends instead of charging |
 | 4 | Cloudflare R2 file storage (private bucket) | Free up to 10 GB (*verify*). Needs a card on file | Private bucket only, no public `r2.dev` URL, upload size limits (already in the app). Set a billing notification in Cloudflare |
 | 5 | Resend email (verify the domain's SPF/DKIM) | Free 3,000/month, 100/day (*verify*) | **No payment method.** At the limit, email is refused, not billed |
