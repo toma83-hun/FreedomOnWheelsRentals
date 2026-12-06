@@ -61,7 +61,7 @@ export type AllSettings = {
 export const DEFAULT_SETTINGS: AllSettings = {
   business: {
     name: "FreedomOnWheels Rentals",
-    legalName: "FreedomOnWheels Rentals Corp.",
+    legalName: "FreedomOnWheels Rentals Inc",
     slogan: "Your Road. Your Adventure. Your Freedom.",
     phone: "",
     email: "",

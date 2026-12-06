@@ -35,7 +35,7 @@ async function main() {
 
   // ---------- Business as vehicle owner (100% share; third-party owners can be added later, e.g. 60/40) ----------
   let biz = await one<{ id: string }>("SELECT id FROM vehicle_owners WHERE is_business");
-  if (!biz) biz = await one("INSERT INTO vehicle_owners(name, is_business, owner_share_bps) VALUES ('FreedomOnWheels Rentals Corp.', true, 10000) RETURNING id");
+  if (!biz) biz = await one("INSERT INTO vehicle_owners(name, is_business, owner_share_bps) VALUES ('FreedomOnWheels Rentals Inc', true, 10000) RETURNING id");
 
   // ---------- Fleet ----------
   const fortis = await one<{ id: string }>("SELECT id FROM vehicles WHERE slug='2020-fleetwood-fortis-33hb'");

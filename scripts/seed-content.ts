@@ -172,7 +172,7 @@ Included mileage and any generator allowance are shown on each RV's page and in 
 CONTENT_BLOCKS["page.terms"] = `[DRAFT — requires owner and legal review before launch.]
 
 ## About these terms
-These terms govern your use of the FreedomOnWheels Rentals website and app operated by FreedomOnWheels Rentals Corp. in San Marcos, California. Each rental is also governed by a separate rental agreement signed before pickup, which controls if it conflicts with these terms.
+These terms govern your use of the FreedomOnWheels Rentals website and app operated by FreedomOnWheels Rentals Inc in San Marcos, California. Each rental is also governed by a separate rental agreement signed before pickup, which controls if it conflicts with these terms.
 
 ## Accounts
 You're responsible for keeping your login secure and for the accuracy of the information you provide.
