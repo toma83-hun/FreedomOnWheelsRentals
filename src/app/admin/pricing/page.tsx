@@ -54,7 +54,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
 
         <Panel title="Fees">
           <ul className="space-y-3">{fees.map((f) => (
-            <li key={f.id}><details className="rounded-xl border border-sand-200 p-3"><summary className="flex cursor-pointer flex-wrap justify-between gap-2 text-sm"><span><strong>{f.name}</strong> · {f.applies} · {vname(f.vehicle_id)}</span><span>{f.calc === "percent" ? `${f.amount_cents / 100}%` : `${usd(f.amount_cents, { cents: true })} ${f.calc.replace("_", " ")}`}{!f.is_active && " · off"}</span></summary>
+            <li key={f.id}><details className="rounded-xl border border-sand-200 p-3"><summary className="flex cursor-pointer flex-wrap justify-between gap-2 text-sm"><span><strong>{f.name}</strong> · {f.applies} · {vname(f.vehicle_id)}{(f.starts_on || f.ends_on) && ` · nights ${f.starts_on ?? "…"} → ${f.ends_on ?? "…"}`}</span><span>{f.calc === "percent" ? `${f.amount_cents / 100}%` : `${usd(f.amount_cents, { cents: true })} ${f.calc.replace("_", " ")}`}{!f.is_active && " · off"}</span></summary>
               <FeeForm vehicles={vehicles} f={f} /><div className="mt-2"><Del type="fee" id={f.id} /></div></details></li>))}</ul>
           <details className="mt-4"><summary className="btn btn-ghost cursor-pointer list-none">+ Add fee</summary><FeeForm vehicles={vehicles} /></details>
         </Panel>
@@ -104,6 +104,8 @@ function FeeForm({ vehicles, f }: { vehicles: { id: string; name: string }[]; f?
       <div><label className="label">Calculation</label><select className="input" name="calc" defaultValue={f?.calc ?? "flat"}><option value="flat">Flat per booking</option><option value="per_night">Per night</option><option value="per_mile">Per delivery mile</option><option value="percent">% of rental</option></select></div>
       <Field label="Amount ($ or %)" name="amount" type="number" step="0.01" defaultValue={f ? (f.calc === "percent" ? f.amount_cents / 100 : dollars(f.amount_cents)) : ""} />
       <div><label className="label">Applies</label><select className="input" name="applies" defaultValue={f?.applies ?? "always"}><option value="always">Every booking</option><option value="pets">When pets come</option><option value="delivery">When delivery requested</option><option value="optional">When applicable (charged after the trip, not in quotes)</option></select></div>
+      <Field label="Only for nights from (optional)" name="starts_on" type="date" defaultValue={f?.starts_on ?? ""} hint="e.g. an event cleaning fee" />
+      <Field label="…through night (optional)" name="ends_on" type="date" defaultValue={f?.ends_on ?? ""} hint="Charged if any booked night is in this range" />
       <div className="sm:col-span-2"><Field label="Description" name="description" defaultValue={f?.description} /></div>
       <div><Check name="taxable" label="Taxable" defaultChecked={f?.taxable ?? true} /><Check name="is_active" label="Active" defaultChecked={f?.is_active ?? true} /></div>
       <div><Submit small>Save fee</Submit></div>

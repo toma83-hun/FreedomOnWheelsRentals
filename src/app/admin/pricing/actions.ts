@@ -20,14 +20,17 @@ export const saveRule = adminAction(async (admin, fd) => {
   return "Rate rule saved";
 }, { back });
 
+const feeDate = (fd: FormData, k: string) => { const v = str(fd, k, 10); if (!v) return null; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new AdminInputError("Invalid fee date"); return v; };
+
 export const saveFee = adminAction(async (admin, fd) => {
   const id = str(fd, "fid");
   const calc = str(fd, "calc");
   if (!["flat", "per_night", "per_mile", "percent"].includes(calc)) throw new AdminInputError("Invalid calculation");
   const amount = calc === "percent" ? pctToBps(fd, "amount") : cents(fd, "amount") ?? 0;
-  const vals = [vehicleOrNull(fd), str(fd, "code", 40) || "fee", str(fd, "name", 100), calc, amount, str(fd, "applies") || "always", bool(fd, "taxable"), bool(fd, "is_active"), str(fd, "description", 300) || null];
-  if (id) await q("UPDATE fees SET vehicle_id=$2, code=$3, name=$4, calc=$5, amount_cents=$6, applies=$7, taxable=$8, is_active=$9, description=$10 WHERE id=$1", [id, ...vals]);
-  else await q("INSERT INTO fees(vehicle_id, code, name, calc, amount_cents, applies, taxable, is_active, description) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", vals);
+  const vals = [vehicleOrNull(fd), str(fd, "code", 40) || "fee", str(fd, "name", 100), calc, amount, str(fd, "applies") || "always", bool(fd, "taxable"), bool(fd, "is_active"), str(fd, "description", 300) || null, feeDate(fd, "starts_on"), feeDate(fd, "ends_on")];
+  if (vals[9] && vals[10] && String(vals[10]) < String(vals[9])) throw new AdminInputError("The fee's last date must be on or after its first date");
+  if (id) await q("UPDATE fees SET vehicle_id=$2, code=$3, name=$4, calc=$5, amount_cents=$6, applies=$7, taxable=$8, is_active=$9, description=$10, starts_on=$11, ends_on=$12 WHERE id=$1", [id, ...vals]);
+  else await q("INSERT INTO fees(vehicle_id, code, name, calc, amount_cents, applies, taxable, is_active, description, starts_on, ends_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", vals);
   await audit(admin.id, "pricing.fee_save", "fee", id || null, { name: vals[2], amount });
   revalidatePublic();
   return "Fee saved";

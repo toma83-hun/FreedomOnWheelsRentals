@@ -47,7 +47,7 @@ export async function loadPricingData(vehicleId: string, db: Db = pool) {
   // Sequential on purpose: a transaction client runs one query at a time anyway (parallel calls on one
   // client are deprecated in pg), and on the pool it uses 1 connection per quote instead of 4.
   const rules = await q<RateRule>("SELECT * FROM rate_rules WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active", [vehicleId], db);
-  const fees = await q<Fee>("SELECT * FROM fees WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
+  const fees = await q<Fee>("SELECT *, starts_on::text AS starts_on, ends_on::text AS ends_on FROM fees WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
   const extras = await q<Extra>("SELECT * FROM extras WHERE (vehicle_id = $1 OR vehicle_id IS NULL) AND is_active ORDER BY sort_order", [vehicleId], db);
   const taxes = await q<Tax>("SELECT * FROM taxes WHERE is_active", [], db);
   const overrides = await q<NightlyOverride>("SELECT night::text AS night, price_cents FROM nightly_prices WHERE vehicle_id = $1 AND night >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 1", [vehicleId], db);
@@ -56,7 +56,7 @@ export async function loadPricingData(vehicleId: string, db: Db = pool) {
 
 /** All-in "from" price per vehicle (base rate × minimum stay + mandatory fees + tax). See allInPrice. */
 export async function allInPrices(vehicles: Vehicle[], db: Db = pool): Promise<Map<string, AllInPrice | null>> {
-  const fees = await q<Fee>("SELECT * FROM fees WHERE is_active ORDER BY sort_order", [], db);
+  const fees = await q<Fee>("SELECT *, starts_on::text AS starts_on, ends_on::text AS ends_on FROM fees WHERE is_active AND starts_on IS NULL AND ends_on IS NULL ORDER BY sort_order", [], db);
   const taxes = await q<Tax>("SELECT * FROM taxes WHERE is_active", [], db);
   return new Map(vehicles.map((v) => [v.id, allInPrice(v, fees.filter((f) => !f.vehicle_id || f.vehicle_id === v.id), taxes)]));
 }

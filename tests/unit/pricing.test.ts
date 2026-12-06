@@ -156,3 +156,23 @@ describe("allInPrice", () => {
     expect(allInPrice({ ...V, base_nightly_cents: 0 }, fees, [])).toBeNull();
   });
 });
+
+describe("event pricing (Burning Man)", () => {
+  const bmRule: RateRule = { id: "bm", vehicle_id: "v1", name: "Burning Man", kind: "event", start_date: "2027-08-25", end_date: "2027-09-07", nightly_cents: 150000, weekend_nightly_cents: null, min_nights: null, priority: 10, is_active: true };
+  const clean: Fee = { id: "c", vehicle_id: null, code: "bm-clean", name: "Burning Man cleaning fee", calc: "flat", amount_cents: 200000, applies: "always", taxable: false, is_active: true, starts_on: "2027-08-25", ends_on: "2027-09-07" };
+  const V2 = { ...V, base_nightly_cents: 29900, weekend_nightly_cents: 30900 };
+  it("charges the event rate every night (weekends too) and the cleaning fee once", () => {
+    const q = calculateQuote(V2, { ...empty, rules: [bmRule], fees: [clean] }, S, { start: "2027-08-25", end: "2027-09-08", today });
+    expect(q.nights).toBe(14);
+    expect(q.rentalCents).toBe(14 * 150000);
+    expect(q.feesCents).toBe(200000);
+  });
+  it("charges the cleaning fee when only part of the trip overlaps, and not outside the window", () => {
+    const q = calculateQuote(V2, { ...empty, rules: [bmRule], fees: [clean] }, S, { start: "2027-08-23", end: "2027-08-26", today });
+    expect(q.rentalCents).toBe(29900 + 29900 + 150000); // Mon, Tue at the weekday rate, Wed at the event rate
+    expect(q.feesCents).toBe(200000);
+    const out = calculateQuote(V2, { ...empty, rules: [bmRule], fees: [clean] }, S, { start: "2027-09-08", end: "2027-09-11", today });
+    expect(out.feesCents).toBe(0);
+    expect(out.rentalCents).toBe(29900 + 29900 + 30900); // Wed, Thu, Fri (weekend)
+  });
+});

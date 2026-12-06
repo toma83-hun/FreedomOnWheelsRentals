@@ -41,6 +41,9 @@ export type Fee = {
   applies: "always" | "pets" | "delivery" | "optional";
   taxable: boolean;
   is_active: boolean;
+  /** Optional date window (inclusive nights, YYYY-MM-DD): the fee applies only if a booked night falls inside it. */
+  starts_on?: string | null;
+  ends_on?: string | null;
 };
 
 export type Extra = {
@@ -293,6 +296,7 @@ export function calculateQuote(
   for (const f of data.fees) {
     if (!f.is_active || (f.vehicle_id && f.vehicle_id !== vehicle.id) || f.applies === "optional") continue;
     if (f.applies === "pets" && petCount < 1) continue;
+    if ((f.starts_on || f.ends_on) && !nightly.some((n) => (!f.starts_on || n.date >= f.starts_on) && (!f.ends_on || n.date <= f.ends_on))) continue;
     const per = f.applies === "pets" ? petCount : 1; // pet fees are charged per pet
     const perTxt = per > 1 ? `${per} pets × ` : "";
     if (f.applies === "delivery" && !input.delivery) continue;
