@@ -23,7 +23,7 @@ This RV Rental Agreement ("Agreement") is made on {{agreement_date}} between **{
 - Odometer and generator hour readings are recorded at pickup and return.
 
 # Security deposit
-A refundable security deposit of {{security_deposit}} is held or collected before pickup. It may be applied to damage, excess mileage or generator use, fuel, cleaning, tolls, citations or other charges under this Agreement. The balance is released after the return inspection.
+A refundable security deposit of {{security_deposit}} is collected at pickup. It may be applied to damage, excess mileage, fuel, cleaning, tolls, citations or other charges under this Agreement. The deposit is returned within 72 hours after drop-off, minus any fees owed.
 
 # Drivers
 Only drivers approved in writing by Owner may operate the Vehicle. Each driver must be at least {{min_driver_age}} years old and hold a valid driver's license. Renter is responsible for all approved drivers.
@@ -34,7 +34,7 @@ Only drivers approved in writing by Owner may operate the Vehicle. Each driver m
 # Use of the vehicle
 - No smoking or vaping inside the Vehicle.
 - No off-road driving, towing, racing or illegal use.
-- Pets only with prior written approval.
+- Pets are welcome. The pet fee shown in the quote applies to each pet, per night.
 - Renter must follow all campground, road and park rules and is responsible for tickets, tolls and fines incurred during the rental.
 
 # Condition, fuel and cleaning
@@ -61,7 +61,7 @@ export const FAQS: { category: string; q: string; a: string; published: boolean 
   { category: "Booking", published: true, q: "Are my dates held while you review my request?", a: "Yes. When you submit a request, the dates are held for you for a limited time while we review it. If the request isn't approved or paid within the hold window, the dates are released." },
   { category: "Payments", published: true, q: "When do I pay?", a: "A reservation payment confirms your booking after we approve your request. The remaining balance is due before your trip — the exact amounts and due date are shown in your quote. Trips that start soon are paid in full at confirmation." },
   { category: "Payments", published: true, q: "Is my payment information secure?", a: "Payments are processed by Stripe, a PCI-DSS certified payment provider. Your card details are entered on Stripe's secure checkout and are never stored on our servers." },
-  { category: "Payments", published: true, q: "How does the security deposit work?", a: "A refundable security deposit is held or collected shortly before pickup and released after the RV is returned and inspected. The deposit amount is shown in your quote." },
+  { category: "Payments", published: true, q: "How does the security deposit work?", a: "A refundable security deposit is collected at pickup and returned within 72 hours after drop-off, minus any fees owed. The deposit amount is shown in your quote." },
   { category: "Trip", published: true, q: "Do you offer Starlink internet?", a: "Yes — the Fleetwood Fortis 33HB is equipped with Starlink satellite internet, plus a WiFi Ranger and a Winegard Air 360." },
   { category: "Trip", published: false, q: "Do I need a special license to drive a Class A motorhome in California?", a: "DRAFT — owner to verify wording: California generally allows non-commercial motorhomes under 40 feet to be driven with a standard Class C license. Confirm current DMV rules before publishing." },
   { category: "Policies", published: false, q: "What is your cancellation policy?", a: "DRAFT — owner to supply the official cancellation policy." },
@@ -149,10 +149,10 @@ CONTENT_BLOCKS["page.policies"] = `[DRAFT — owner to review and complete every
 Reservation requests are reviewed by the owner. Requested dates are held for a limited time while we review your request. A booking is confirmed only once we approve it and the reservation payment is received.
 
 ## Payments
-A reservation payment is due at confirmation and the remaining balance is due before pickup, as shown in your quote. Trips starting soon are paid in full at confirmation.
+50% of the trip total is due at booking and the remaining 50% is due at pickup, as shown in your quote.
 
 ## Security deposit
-A refundable security deposit is collected or held before pickup and released after the return inspection, less any charges described in the rental agreement.
+A refundable security deposit is collected at pickup and returned within 72 hours after drop-off, minus any fees owed under the rental agreement.
 
 ## Cancellations
 [Owner to insert the official cancellation policy.]

@@ -1,7 +1,7 @@
 import { getSettings } from "@/lib/settings";
 import { VehicleCard } from "@/components/vehicle-card";
 import { Breadcrumbs, JsonLd, PageHero } from "@/components/ui";
-import { listActiveVehicles } from "@/lib/booking";
+import { allInPrices, listActiveVehicles } from "@/lib/booking";
 import { vehiclePhotos } from "@/lib/content";
 import { breadcrumbJsonLd, pageMeta } from "@/lib/seo";
 import { appUrl } from "@/lib/settings";
@@ -15,6 +15,7 @@ export const generateMetadata = () => pageMeta({
 
 export default async function Fleet() {
   const vehicles = await listActiveVehicles();
+  const allIn = await allInPrices(vehicles);
   const s = await getSettings();
   const pricingConfirmed = s.site.pricingConfirmed;
   const photos = await vehiclePhotos(vehicles.map((v) => v.id));
@@ -27,7 +28,7 @@ export default async function Fleet() {
         <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Our RVs" }]} />
       </PageHero>
       <section className={`mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:px-6 ${vehicles.length > 1 ? "lg:grid-cols-2" : ""}`}>
-        {vehicles.map((v, i) => <VehicleCard key={v.id} v={v} wide={vehicles.length === 1} photo={photos.find((p) => p.vehicle_id === v.id)} showPrice={pricingConfirmed} priority={i === 0} available={available[i]} />)}
+        {vehicles.map((v, i) => <VehicleCard key={v.id} v={v} allIn={allIn.get(v.id)} wide={vehicles.length === 1} photo={photos.find((p) => p.vehicle_id === v.id)} showPrice={pricingConfirmed} priority={i === 0} available={available[i]} />)}
         {vehicles.length === 0 && <p className="text-muted">Our fleet listings are being updated. Please check back soon or contact us.</p>}
       </section>
     </>

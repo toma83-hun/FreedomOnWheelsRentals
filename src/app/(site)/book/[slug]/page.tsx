@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
 import { buildQuote, getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
 import { getSettings } from "@/lib/settings";
 import { prettyDate } from "@/lib/dates";
@@ -19,14 +19,15 @@ export default async function Book({ params, searchParams }: { params: Promise<{
   const { slug } = await params;
   const sp = await searchParams;
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
-  const user = await requireUser(`/book/${slug}?${qs}`);
+  const user = await getUser(); // guests can book without an account (one is created from their email)
+  const signInHref = `/login?next=${encodeURIComponent(`/book/${slug}?${qs}`)}`;
   const v = await getVehicleBySlug(slug);
   if (!v || !v.is_active) notFound();
   const s = await getSettings();
   const extras = parseExtras(sp.extras);
   const blocked = (await liveBookingBlockers(v)).length > 0;
   const petCount = Math.max(0, Math.min(10, parseInt(sp.pets ?? "0", 10) || 0));
-  const quote = await buildQuote(v, { start: sp.start ?? "", end: sp.end ?? "", pets: petCount > 0, petCount, extras, promoCode: null }, user.id);
+  const quote = await buildQuote(v, { start: sp.start ?? "", end: sp.end ?? "", pets: petCount > 0, petCount, extras, promoCode: null }, user?.id);
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Link href={`/rvs/${slug}`} className="text-sm text-forest-800 underline">← Back to {v.name}</Link>
@@ -38,7 +39,7 @@ export default async function Book({ params, searchParams }: { params: Promise<{
           ) : !quote.ok ? (
             <div className="card p-6"><p className="font-semibold text-red-800">We can't create a request for these dates:</p><ul className="mt-2 list-disc pl-5 text-sm text-red-800">{quote.errors.map((e) => <li key={e}>{e}</li>)}</ul><Link className="btn btn-ghost mt-4" href={`/rvs/${slug}#book`}>Choose different dates</Link></div>
           ) : (
-            <RequestForm vehicleId={v.id} expectedTotalCents={quote.totalCents} start={quote.start} end={quote.end} pets={petCount} extras={extras} promo="" user={{ name: user.name, phone: user.phone ?? "" }}
+            <RequestForm vehicleId={v.id} expectedTotalCents={quote.totalCents} start={quote.start} end={quote.end} pets={petCount} extras={extras} promo="" user={user ? { name: user.name, phone: user.phone ?? "" } : null} signInHref={signInHref}
               holdHours={s.booking.holdHours} autoConfirm={s.booking.autoConfirm} />
           )}
         </div>

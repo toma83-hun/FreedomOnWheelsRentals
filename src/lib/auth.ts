@@ -123,3 +123,16 @@ export async function destroySession() {
   if (token) await q("DELETE FROM sessions WHERE id = $1", [sha256(token)]);
   jar.delete(SESSION_COOKIE);
 }
+
+/** Hours a guest sign-in link stays valid. Single use; the guest can always ask for a fresh one from the sign-in page. */
+export const SIGNIN_LINK_HOURS = 72;
+
+/**
+ * One-time sign-in link for a guest account (proves they own the email address). Stored hashed in password_resets,
+ * so the link also works to set a password. Returns the path to email, e.g. /signin-link?token=…&next=/account/bookings/…
+ */
+export async function issueSignInLink(userId: string, next?: string): Promise<string> {
+  const token = randomToken(32);
+  await q("INSERT INTO password_resets(id, user_id, expires_at) VALUES ($1,$2, now() + make_interval(hours => $3))", [sha256(token), userId, SIGNIN_LINK_HOURS]);
+  return `/signin-link?token=${token}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+}

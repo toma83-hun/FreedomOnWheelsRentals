@@ -398,3 +398,20 @@ export function depositLabel(depositCents: number, pricingConfirmed: boolean, fm
   if (depositCents > 0) return fmt(depositCents);
   return pricingConfirmed ? "None" : "$0 (not yet set by the owner)";
 }
+
+export type AllInPrice = { nights: number; totalCents: number; perNightCents: number };
+
+/**
+ * Advertised "all-in" price (California SB 478): the base nightly rate for the minimum stay plus every mandatory fee
+ * (fees that always apply, e.g. preparation and insurance) and tax. Optional extras, pet and delivery fees, mileage
+ * overage and the refundable security deposit are excluded because they depend on the guest's choices.
+ * Uses the general weekday rate with no discounts, so it never understates what a guest pays for that stay.
+ */
+export function allInPrice(vehicle: VehiclePricing, fees: Fee[], taxes: Tax[]): AllInPrice | null {
+  if (vehicle.base_nightly_cents <= 0) return null;
+  const nights = Math.max(1, vehicle.min_nights || 1);
+  const start = "2030-01-07"; // a Monday: weekday nights at the general rate
+  const settings: PricingSettings = { reservationPaymentBps: 10000, balanceDueDaysBefore: 0, returningCustomerBps: 0, lengthOfStayDiscounts: [], discountStacking: false, minLeadDays: 0, maxAdvanceDays: 100000 };
+  const q = calculateQuote({ ...vehicle, weekend_nightly_cents: null, max_nights: null }, { rules: [], fees, extras: [], taxes }, settings, { start, end: addDays(start, nights), today: start });
+  return { nights, totalCents: q.totalCents, perNightCents: Math.round(q.totalCents / nights) };
+}

@@ -5,7 +5,7 @@ import { VehicleCard } from "@/components/vehicle-card";
 import { AvailabilitySearch } from "@/components/availability-search";
 import { Icon } from "@/components/amenity-icon";
 import { JsonLd } from "@/components/ui";
-import { listActiveVehicles } from "@/lib/booking";
+import { allInPrices, listActiveVehicles } from "@/lib/booking";
 import { mediaUrl, publishedPosts, publishedTestimonials, vehiclePhotos } from "@/lib/content";
 import { getSettings } from "@/lib/settings";
 import { nextAvailable } from "@/lib/storefront";
@@ -29,6 +29,7 @@ const DESTINATIONS = [
 
 export default async function Home() {
   const [s, vehicles, guides, testimonials] = await Promise.all([getSettings(), listActiveVehicles(), publishedPosts("guide"), publishedTestimonials(3)]);
+  const allIn = await allInPrices(vehicles);
   const photos = await vehiclePhotos(vehicles.map((v) => v.id));
   const available = await Promise.all(vehicles.map((v) => nextAvailable(v, s.pricing.minLeadDays)));
   const guideSlugs = new Set(guides.map((g) => g.slug));
@@ -74,7 +75,7 @@ export default async function Home() {
           {vehicles.length > 1 && <Link href="/rvs" className="text-sm font-semibold text-forest-800 underline-offset-4 hover:underline">All RVs →</Link>}
         </div>
         <div className={`mt-8 grid gap-6 ${vehicles.length > 1 ? "lg:grid-cols-2" : ""}`}>
-          {vehicles.map((v, i) => <VehicleCard key={v.id} v={v} wide={vehicles.length === 1} photo={photos.find((p) => p.vehicle_id === v.id)} priority={i === 0 && !leadPhoto} showPrice={s.site.pricingConfirmed} available={available[i]} />)}
+          {vehicles.map((v, i) => <VehicleCard key={v.id} v={v} allIn={allIn.get(v.id)} wide={vehicles.length === 1} photo={photos.find((p) => p.vehicle_id === v.id)} priority={i === 0 && !leadPhoto} showPrice={s.site.pricingConfirmed} available={available[i]} />)}
         </div>
       </section>
 

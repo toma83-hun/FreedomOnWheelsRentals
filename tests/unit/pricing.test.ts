@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateQuote, cancellationRefund, ruleFor, validatePromo, type PricingSettings, type RateRule, type VehiclePricing, type Promo } from "@/lib/pricing";
+import { allInPrice, calculateQuote, type Fee, cancellationRefund, ruleFor, validatePromo, type PricingSettings, type RateRule, type VehiclePricing, type Promo } from "@/lib/pricing";
 
 const V: VehiclePricing = {
   id: "v1", base_nightly_cents: 20000, weekend_nightly_cents: 25000, min_nights: 2, max_nights: null,
@@ -134,5 +134,25 @@ describe("cancellationRefund", () => {
     expect(cancellationRefund(10000, 20, tiers).refundCents).toBe(5000);
     expect(cancellationRefund(10000, 3, tiers).refundCents).toBe(0);
     expect(cancellationRefund(10000, 3, []).refundCents).toBe(0);
+  });
+});
+
+describe("allInPrice", () => {
+  const fee = (o: Partial<Fee>): Fee => ({ id: o.code ?? "f", vehicle_id: null, code: "f", name: "Fee", calc: "flat", amount_cents: 0, applies: "always", taxable: false, is_active: true, ...o });
+  const fees = [
+    fee({ code: "prep", name: "Preparation fee", calc: "flat", amount_cents: 25000 }),
+    fee({ code: "ins", name: "Insurance fee", calc: "per_night", amount_cents: 4000 }),
+    fee({ code: "pet", name: "Pet fee", calc: "per_night", amount_cents: 1500, applies: "pets" }),
+    fee({ code: "deliv", name: "Delivery", calc: "per_mile", amount_cents: 300, applies: "delivery" }),
+    fee({ code: "clean", name: "Optional cleaning", calc: "flat", amount_cents: 9900, applies: "optional" }),
+  ];
+  it("includes every mandatory fee for the minimum stay and nothing optional", () => {
+    // Winnebago example: $219 × 3 + $250 prep + 3 × $40 insurance = $1,027
+    const a = allInPrice({ ...V, base_nightly_cents: 21900, weekend_nightly_cents: null, min_nights: 3 }, fees, []);
+    expect(a).toEqual({ nights: 3, totalCents: 102700, perNightCents: 34233 });
+  });
+  it("adds tax and returns null when the RV has no rate", () => {
+    expect(allInPrice({ ...V, base_nightly_cents: 10000, min_nights: 1 }, [], [{ id: "t", name: "Tax", rate_bps: 1000, is_active: true }])?.totalCents).toBe(11000);
+    expect(allInPrice({ ...V, base_nightly_cents: 0 }, fees, [])).toBeNull();
   });
 });

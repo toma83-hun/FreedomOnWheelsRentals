@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { isExclusionViolation, one, q, tx, type Db, pool } from "./db";
 import { addDays, todayLA } from "./dates";
-import { calculateQuote, type Extra, type Fee, type NightlyOverride, type Promo, type Quote, type QuoteInput, type RateRule, type Tax, type VehiclePricing } from "./pricing";
+import { allInPrice, calculateQuote, type AllInPrice, type Extra, type Fee, type NightlyOverride, type Promo, type Quote, type QuoteInput, type RateRule, type Tax, type VehiclePricing } from "./pricing";
 import { getSettings } from "./settings";
 import { audit } from "./audit";
 import { randomBytes } from "node:crypto";
@@ -52,6 +52,13 @@ export async function loadPricingData(vehicleId: string, db: Db = pool) {
   const taxes = await q<Tax>("SELECT * FROM taxes WHERE is_active", [], db);
   const overrides = await q<NightlyOverride>("SELECT night::text AS night, price_cents FROM nightly_prices WHERE vehicle_id = $1 AND night >= (now() AT TIME ZONE 'America/Los_Angeles')::date - 1", [vehicleId], db);
   return { rules, fees, extras, taxes, overrides };
+}
+
+/** All-in "from" price per vehicle (base rate × minimum stay + mandatory fees + tax). See allInPrice. */
+export async function allInPrices(vehicles: Vehicle[], db: Db = pool): Promise<Map<string, AllInPrice | null>> {
+  const fees = await q<Fee>("SELECT * FROM fees WHERE is_active ORDER BY sort_order", [], db);
+  const taxes = await q<Tax>("SELECT * FROM taxes WHERE is_active", [], db);
+  return new Map(vehicles.map((v) => [v.id, allInPrice(v, fees.filter((f) => !f.vehicle_id || f.vehicle_id === v.id), taxes)]));
 }
 
 export async function isReturningCustomer(userId: string | null | undefined, db: Db = pool) {

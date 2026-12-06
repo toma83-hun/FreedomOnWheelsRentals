@@ -10,7 +10,7 @@ export default async function HowItWorks() {
   const s = await getSettings();
   const steps = [
     ["Choose your RV and dates", "Each RV page shows live availability and an instant, itemized quote — nightly rates, fees, taxes, deposit and mileage — before you commit to anything."],
-    ["Send a reservation request", `Create a free account and send your request. Your dates are held for up to ${s.booking.holdHours} hours while we review it personally.`],
+    ["Send a reservation request", `Enter your name, email and phone and send your request (no password needed; we email you a link to your trip). Your dates are held for up to ${s.booking.holdHours} hours while we review it personally.`],
     ["We approve your trip", `Once approved, you'll receive a secure payment link. Pay the reservation payment${s.pricing.reservationPaymentBps < 10000 ? ` (${bpsToPct(s.pricing.reservationPaymentBps)} of the total)` : ""} within ${s.booking.paymentWindowHours} hours to confirm your dates.`],
     ["Complete your trip details online", `Sign the rental agreement electronically${s.booking.requireDriversLicense ? ", upload your driver's license" : ""}${s.booking.requireInsuranceProof ? " and proof of insurance" : ""}, and pay the remaining balance ${s.pricing.balanceDueDaysBefore} days before pickup.`],
     ["Pickup & walkthrough", "We meet you in San Marcos for a full walkthrough of the motorhome's systems. Your refundable security deposit is placed shortly before pickup."],

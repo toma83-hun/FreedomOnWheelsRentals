@@ -7,10 +7,11 @@ import { AiBadge } from "./ai-badge";
 import { usd } from "@/lib/money";
 import { prettyDate } from "@/lib/dates";
 import type { Vehicle } from "@/lib/booking";
+import type { AllInPrice } from "@/lib/pricing";
 import { mediaUrl, type Photo } from "@/lib/content";
 
 /** Listing card: photo (or brand illustration until the owner's photos are uploaded), key facts, amenities, live availability. */
-export function VehicleCard({ v, photo, priority = false, showPrice = false, available, wide = false }: { v: Vehicle; photo?: Photo; priority?: boolean; showPrice?: boolean; available?: string | null; wide?: boolean }) {
+export function VehicleCard({ v, photo, priority = false, showPrice = false, allIn, available, wide = false }: { v: Vehicle; photo?: Photo; priority?: boolean; showPrice?: boolean; allIn?: AllInPrice | null; available?: string | null; wide?: boolean }) {
   const highlights = (v.amenities ?? []).slice(0, wide ? 6 : 4);
   return (
     <article className={`card group relative overflow-hidden transition duration-300 hover:shadow-[var(--shadow-lift)] ${wide ? "md:grid md:grid-cols-[1.15fr_1fr]" : ""}`}>
@@ -44,8 +45,8 @@ export function VehicleCard({ v, photo, priority = false, showPrice = false, ava
           </ul>
         )}
         <div className="relative mt-6 flex items-end justify-between gap-4 pt-1 md:mt-auto">
-          {showPrice && v.base_nightly_cents > 0 ? (
-            <p><span className="font-display text-2xl font-medium text-forest-950">{usd(v.base_nightly_cents)}</span><span className="text-sm text-muted"> / night</span></p>
+          {showPrice && allIn ? (
+            <p data-testid="all-in-price"><span className="text-sm text-muted">From </span><span className="font-display text-2xl font-medium text-forest-950">{usd(allIn.totalCents)}</span><span className="block text-xs text-muted">{allIn.nights} night{allIn.nights > 1 ? "s" : ""}, all required fees included</span></p>
           ) : <span className="text-sm text-muted">Itemized quote for your dates</span>}
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-forest-900 px-4 py-2 text-sm font-semibold text-white transition group-hover:bg-forest-800">View & book <span aria-hidden="true" className="transition group-hover:translate-x-0.5">→</span></span>
         </div>

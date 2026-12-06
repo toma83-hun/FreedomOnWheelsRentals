@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Breadcrumbs, JsonLd, PageHero } from "@/components/ui";
 import { VehicleCard } from "@/components/vehicle-card";
-import { listActiveVehicles } from "@/lib/booking";
+import { allInPrices, listActiveVehicles } from "@/lib/booking";
 import { vehiclePhotos } from "@/lib/content";
 import { breadcrumbJsonLd, localBusinessJsonLd, pageMeta } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
@@ -14,6 +14,7 @@ export const generateMetadata = () => pageMeta({
 
 export default async function SanDiego() {
   const [s, vehicles] = await Promise.all([getSettings(), listActiveVehicles()]);
+  const allIn = await allInPrices(vehicles);
   const pricingConfirmed = (await getSettings()).site.pricingConfirmed;
   const photos = await vehiclePhotos(vehicles.map((v) => v.id));
   return (
@@ -46,7 +47,7 @@ export default async function SanDiego() {
           <p><Link href="/guides">Browse our travel guides</Link> or <Link href="/contact">ask us for trip ideas</Link>.</p>
         </div>
         <div className="space-y-6">
-          {vehicles.map((v) => <VehicleCard key={v.id} v={v} photo={photos.find((p) => p.vehicle_id === v.id)} showPrice={pricingConfirmed} />)}
+          {vehicles.map((v) => <VehicleCard key={v.id} v={v} allIn={allIn.get(v.id)} photo={photos.find((p) => p.vehicle_id === v.id)} showPrice={pricingConfirmed} />)}
         </div>
       </section>
     </>

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { one, q, isUniqueViolation } from "@/lib/db";
-import { adminMfaRequired, clientIp, createSession, destroySession, getSession, hashPassword, passwordProblems, verifyPassword } from "@/lib/auth";
+import { adminMfaRequired, clientIp, createSession, destroySession, getSession, hashPassword, issueSignInLink, passwordProblems, SIGNIN_LINK_HOURS, verifyPassword } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { audit } from "@/lib/audit";
 import { decrypt, encrypt, randomToken, sha256 } from "@/lib/crypto";
@@ -115,8 +115,12 @@ export async function confirmMfaSetup(_: State, fd: FormData): Promise<State> {
 export async function requestReset(_: State, fd: FormData): Promise<State> {
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   if (!(await rateLimit(`reset:${await clientIp()}`, 5, 3600)).ok) return { ok: true };
-  const u = await one<{ id: string }>("SELECT id FROM users WHERE lower(email)=$1 AND deleted_at IS NULL", [email]);
-  if (u) {
+  const u = await one<{ id: string; password_hash: string | null; role: string }>("SELECT id, password_hash, role FROM users WHERE lower(email)=$1 AND deleted_at IS NULL", [email]);
+  if (u && !u.password_hash && u.role !== "admin") {
+    // Guest account created with a booking request: email a one-time sign-in link (it can also set a password).
+    const link = await issueSignInLink(u.id, "/account");
+    await notifyCustomer(u.id, { subject: "Your sign-in link", body: `Use the link below to sign in to your Freedom on Wheels account and see your trips. It works once and expires in ${SIGNIN_LINK_HOURS} hours. If you didn't ask for this, you can ignore this email.`, url: link });
+  } else if (u) {
     const token = randomToken(32);
     await q("INSERT INTO password_resets(id, user_id, expires_at) VALUES ($1,$2, now() + interval '1 hour')", [sha256(token), u.id]);
     await notifyCustomer(u.id, { subject: "Reset your password", body: "Use the link below to choose a new password. It expires in 1 hour. If you didn't request this, you can ignore this email.", url: `/reset?token=${token}` });
@@ -135,4 +139,22 @@ export async function completeReset(_: State, fd: FormData): Promise<State> {
   await q("DELETE FROM sessions WHERE user_id=$1", [r.user_id]);
   await audit(r.user_id, "auth.password_reset", "user", r.user_id, null, await clientIp());
   redirect("/login?reset=1");
+}
+
+/** Guest sign-in link (from a booking request or "email me a link"). Optional password lets them sign in normally next time. */
+export async function redeemSignInLink(_: State, fd: FormData): Promise<State> {
+  const token = String(fd.get("token") ?? "");
+  const pw = String(fd.get("password") ?? "");
+  const ip = await clientIp();
+  if (!(await rateLimit(`signin-link:${ip}`, 20, 900)).ok) return { error: "Too many attempts. Please wait 15 minutes and try again." };
+  if (pw) { const err = passwordProblems(pw); if (err) return { error: err }; }
+  const r = await one<{ user_id: string }>(
+    `UPDATE password_resets pr SET used_at=now() FROM users u
+      WHERE pr.id=$1 AND pr.used_at IS NULL AND pr.expires_at > now() AND u.id = pr.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
+      RETURNING pr.user_id`, [sha256(token)]);
+  if (!r) return { error: "This sign-in link has already been used or has expired. You can ask for a new one below." };
+  if (pw) await q("UPDATE users SET password_hash=$2, failed_logins=0, locked_until=NULL WHERE id=$1", [r.user_id, await hashPassword(pw)]);
+  await createSession(r.user_id, { mfaPassed: true, admin: false });
+  await audit(r.user_id, "auth.signin_link", "user", r.user_id, { passwordSet: !!pw }, ip);
+  redirect(safeNext(fd.get("next")) ?? "/account");
 }

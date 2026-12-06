@@ -7,7 +7,7 @@ import { Breadcrumbs, JsonLd } from "@/components/ui";
 import { HeroArt } from "@/components/brand";
 import { AiBadge } from "@/components/ai-badge";
 import { AmenityIcon, Icon } from "@/components/amenity-icon";
-import { getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
+import { allInPrices, getVehicleBySlug, liveBookingBlockers } from "@/lib/booking";
 import { mediaUrl, vehiclePhotos } from "@/lib/content";
 import { q } from "@/lib/db";
 import { renderMarkdown } from "@/lib/markdown";
@@ -41,6 +41,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     q<Extra & { description: string | null }>("SELECT * FROM extras WHERE is_active AND (vehicle_id = $1 OR vehicle_id IS NULL) ORDER BY sort_order", [v.id]),
   ]);
   const blockers = await liveBookingBlockers(v);
+  const allIn = settings.site.pricingConfirmed ? (await allInPrices([v])).get(v.id) ?? null : null;
   const exterior = photos.filter((p) => p.category === "exterior");
   const interior = photos.filter((p) => p.category !== "exterior");
   const hero = photos[0];
@@ -61,12 +62,13 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     image: photos.map((p) => `${appUrl()}${mediaUrl(p.storage_key)}`),
     additionalProperty: Object.entries(v.specs).map(([name, value]) => ({ "@type": "PropertyValue", name, value })),
     // Never publish a price in structured data until the owner has confirmed pricing (Admin → Settings).
-    offers: v.base_nightly_cents > 0 && settings.site.pricingConfirmed ? {
+    // The advertised price is the all-in total for the minimum stay (mandatory fees included, SB 478).
+    offers: allIn ? {
       "@type": "Offer",
       availability: "https://schema.org/InStock",
       businessFunction: "http://purl.org/goodrelations/v1#LeaseOut",
       priceCurrency: "USD",
-      priceSpecification: { "@type": "UnitPriceSpecification", price: (v.base_nightly_cents / 100).toFixed(2), priceCurrency: "USD", unitText: "night", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "DAY" } },
+      priceSpecification: { "@type": "UnitPriceSpecification", price: (allIn.totalCents / 100).toFixed(2), priceCurrency: "USD", referenceQuantity: { "@type": "QuantitativeValue", value: allIn.nights, unitCode: "DAY" } },
       seller: { "@id": `${appUrl()}/#business` },
       areaServed: settings.business.serviceArea.join(", "),
     } : undefined,
@@ -125,7 +127,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               <li key={l} className="flex items-center gap-3 bg-white px-4 py-3"><Icon name={i as "pin"} className="h-5 w-5 shrink-0 text-sunset-600" /><span><span className="block text-xs text-muted">{l}</span><span className="font-semibold text-forest-950">{val}</span></span></li>
             ))}
           </ul>
-          {v.base_nightly_cents > 0 && settings.site.pricingConfirmed && <p className="mt-4 text-forest-900"><span className="font-display text-2xl">{usd(v.base_nightly_cents)}</span><span className="text-muted"> / night, before fees</span></p>}
+          {allIn && <p className="mt-4 text-forest-900" data-testid="all-in-price"><span className="text-muted">From </span><span className="font-display text-2xl">{usd(allIn.totalCents)}</span><span className="text-muted"> for {allIn.nights} night{allIn.nights > 1 ? "s" : ""}, all required fees included</span><span className="block text-sm text-muted">Pet fees, optional extras and extra miles are added only if they apply. The refundable security deposit is collected separately at pickup.</span></p>}
           <a href="#availability" className="btn btn-primary mt-6 w-full sm:w-auto lg:hidden">Check availability</a>
 
           <div className="prose-fow mt-8" dangerouslySetInnerHTML={{ __html: renderMarkdown(v.description) }} />

@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
-import { login, register, verifyMfa, confirmMfaSetup, startMfaSetup, requestReset, completeReset } from "@/app/(auth)/actions";
+import { login, register, verifyMfa, confirmMfaSetup, startMfaSetup, requestReset, completeReset, redeemSignInLink } from "@/app/(auth)/actions";
 
 const Err = ({ e }: { e?: string }) => (e ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{e}</p> : null);
 
@@ -16,7 +16,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
       <div><label className="label" htmlFor="password">Password</label><input className="input" id="password" name="password" type="password" autoComplete="current-password" required /></div>
       <Err e={s?.error} />
       <button className="btn btn-primary w-full" disabled={p}>{p ? "Signing in…" : "Sign in"}</button>
-      <div className="flex justify-between text-sm"><Link className="text-forest-800 underline" href="/reset">Forgot password?</Link><Link className="text-forest-800 underline" href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Create account</Link></div>
+      <div className="flex justify-between text-sm"><Link className="text-forest-800 underline" href="/reset">Forgot password or booked as a guest?</Link><Link className="text-forest-800 underline" href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Create account</Link></div>
     </form>
   );
 }
@@ -74,12 +74,13 @@ export function MfaSetupForm() {
 
 export function ResetRequestForm() {
   const [s, a, p] = useActionState(requestReset, null);
-  if (s?.ok) return <div role="status"><h1 className="text-2xl font-semibold text-forest-900">Check your email</h1><p className="mt-2 text-sm text-muted">If an account exists for that address, we've sent a reset link.</p></div>;
+  if (s?.ok) return <div role="status"><h1 className="text-2xl font-semibold text-forest-900">Check your email</h1><p className="mt-2 text-sm text-muted">If an account exists for that address, we've emailed you a link. Guests who booked without a password get a one-time sign-in link.</p></div>;
   return (
     <form action={a} className="space-y-4">
-      <h1 className="text-3xl font-semibold text-forest-900">Reset password</h1>
-      <div><label className="label" htmlFor="email">Email</label><input className="input" id="email" name="email" type="email" required /></div>
-      <button className="btn btn-primary w-full" disabled={p}>Send reset link</button>
+      <h1 className="text-3xl font-semibold text-forest-900">Email me a link</h1>
+      <p className="text-sm text-muted">Forgot your password, or booked without one? Enter your email and we'll send you a link.</p>
+      <div><label className="label" htmlFor="email">Email</label><input className="input" id="email" name="email" type="email" autoComplete="email" required /></div>
+      <button className="btn btn-primary w-full" disabled={p}>Send link</button>
     </form>
   );
 }
@@ -93,6 +94,21 @@ export function ResetCompleteForm({ token }: { token: string }) {
       <div><label className="label" htmlFor="password">New password</label><input className="input" id="password" name="password" type="password" autoComplete="new-password" minLength={10} required /></div>
       <Err e={s?.error} />
       <button className="btn btn-primary w-full" disabled={p}>Save password</button>
+    </form>
+  );
+}
+
+export function SignInLinkForm({ token, next }: { token: string; next?: string }) {
+  const [s, a, p] = useActionState(redeemSignInLink, null);
+  return (
+    <form action={a} className="space-y-4">
+      <h1 className="text-3xl font-semibold text-forest-900">Sign in to your trips</h1>
+      <input type="hidden" name="token" value={token} />
+      {next && <input type="hidden" name="next" value={next} />}
+      <div><label className="label" htmlFor="password">Create a password <span className="font-normal text-muted">(optional)</span></label><input className="input" id="password" name="password" type="password" autoComplete="new-password" minLength={10} /><p className="mt-1 text-xs text-muted">At least 10 characters. Skip it and we'll email you a link whenever you need to sign in.</p></div>
+      <Err e={s?.error} />
+      <button className="btn btn-primary w-full" disabled={p}>{p ? "Signing in…" : "Continue"}</button>
+      {s?.error && <p className="text-center text-sm"><Link className="underline" href="/reset">Email me a new link</Link></p>}
     </form>
   );
 }
