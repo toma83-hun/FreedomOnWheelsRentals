@@ -1,6 +1,7 @@
 "use server";
 import { adminAction, str, cents, date, int, AdminInputError } from "../_lib";
-import { approveBooking, declineBooking, cancelBooking, setBookingStatus, changeBookingDates, createManualBooking } from "@/lib/booking";
+import { approveBooking, declineBooking, cancelBooking, setBookingStatus, createManualBooking, modifyBooking, addBookingCharge, removeBookingCharge, paidCents } from "@/lib/booking";
+import { one } from "@/lib/db";
 import { refundPayment, recordManualPayment, captureDeposit, releaseDeposit } from "@/lib/payments";
 import { deliveryNote, notifyCustomer } from "@/lib/notify";
 import { q } from "@/lib/db";
@@ -51,9 +52,54 @@ export const markStatus = adminAction(async (admin, fd) => {
   return s === "in_progress" ? "Marked as picked up" : "Marked as completed";
 }, opts);
 
+/** Tell the guest what changed and what they now owe (only when the owner leaves "Email the guest" ticked). */
+async function tellGuest(fd: FormData, bookingId: string, change: string, total: number) {
+  if (fd.get("notify") !== "on") return " The guest was not emailed.";
+  const b = await one<{ customer_id: string | null; ref: string }>("SELECT customer_id, ref FROM bookings WHERE id=$1", [bookingId]);
+  const paid = await paidCents(bookingId);
+  const d = await notifyCustomer(b?.customer_id ?? null, {
+    subject: `Your booking ${b?.ref} was updated`,
+    body: `${change}\n\nNew trip total: ${usd(total, { cents: true })}. Paid so far: ${usd(paid, { cents: true })}. ${total > paid ? `Remaining: ${usd(total - paid, { cents: true })}.` : total < paid ? `You've paid ${usd(paid - total, { cents: true })} more than the new total; we'll refund the difference.` : ""}\n\nSee the itemized details on your trip page.`,
+    url: `/account/bookings/${bookingId}`, bookingId,
+  });
+  return ` ${deliveryNote(d, "The update email")}`;
+}
+const refundWarning = async (id: string, total: number) => { const paid = await paidCents(id); return paid > total ? ` The guest has paid ${usd(paid - total, { cents: true })} more than the new total; refund it from Payments.` : ""; };
+
 export const modifyDates = adminAction(async (admin, fd) => {
-  await changeBookingDates(str(fd, "id"), admin.id, date(fd, "start"), date(fd, "end"), cents(fd, "total") ?? undefined);
-  return "Booking updated";
+  const id = str(fd, "id");
+  const pets = int(fd, "pet_count"), guests = int(fd, "guests");
+  const r = await modifyBooking(id, admin.id, { start: date(fd, "start"), end: date(fd, "end"), petCount: pets == null ? undefined : Math.max(0, Math.min(10, pets)), guests: guests == null ? undefined : Math.max(1, Math.min(12, guests)), reprice: fd.get("reprice") === "on", newTotalCents: cents(fd, "total") ?? undefined });
+  const change = `Your booking was changed: ${r.summary.replace(/(\d{4}-\d{2}-\d{2})/g, (d) => prettyDate(d)) || "details updated"}.`;
+  return `Booking updated${r.summary ? ` (${r.summary})` : ""}.${await refundWarning(id, r.total)}${await tellGuest(fd, id, change, r.total)}`;
+}, opts);
+
+export const addCharge = adminAction(async (admin, fd) => {
+  const id = str(fd, "id");
+  const pick = str(fd, "addon");
+  let label = str(fd, "label", 120), amount = cents(fd, "amount") ?? 0, kind: "extra" | "fee" | "discount" = "fee", detail: string | undefined;
+  if (pick) {
+    const x = await one<{ name: string; calc: string; amount_cents: number }>("SELECT name, calc, amount_cents FROM extras WHERE id=$1", [pick]);
+    if (!x) throw new AdminInputError("Add-on not found");
+    const b = await one<{ start_date: string; end_date: string }>("SELECT start_date, end_date FROM bookings WHERE id=$1", [id]);
+    const qty = Math.max(1, int(fd, "qty") ?? 1);
+    const nights = b ? Math.round((Date.parse(b.end_date) - Date.parse(b.start_date)) / 86400000) : 1;
+    label = label || x.name; kind = "extra";
+    if (!cents(fd, "amount")) amount = x.calc === "per_night" ? x.amount_cents * nights * qty : x.amount_cents * qty;
+    if (qty > 1 || x.calc === "per_night") detail = x.calc === "per_night" ? `${nights} nights${qty > 1 ? ` × ${qty}` : ""}` : `${qty} × ${usd(x.amount_cents, { cents: true })}`;
+  }
+  if (fd.get("credit") === "on") { amount = -Math.abs(amount); kind = "discount"; }
+  if (!label) throw new AdminInputError("Give the charge a name");
+  if (!amount) throw new AdminInputError("Enter an amount");
+  const r = await addBookingCharge(id, admin.id, { label, detail, amountCents: amount, kind });
+  const change = amount < 0 ? `A credit was applied to your booking: ${label} (${usd(-amount, { cents: true })}).` : `${label} (${usd(amount, { cents: true })}) was added to your booking.`;
+  return `${amount < 0 ? "Credit" : "Charge"} added: ${label} ${usd(amount, { cents: true })}. New total ${usd(r.total, { cents: true })}.${await refundWarning(id, r.total)}${await tellGuest(fd, id, change, r.total)}`;
+}, opts);
+
+export const removeCharge = adminAction(async (admin, fd) => {
+  const id = str(fd, "id");
+  const r = await removeBookingCharge(id, admin.id, str(fd, "lineId"));
+  return `Removed ${r.line.label}. New total ${usd(r.total, { cents: true })}.${await refundWarning(id, r.total)}${await tellGuest(fd, id, `${r.line.label} was removed from your booking.`, r.total)}`;
 }, opts);
 
 export const saveNotes = adminAction(async (admin, fd) => {

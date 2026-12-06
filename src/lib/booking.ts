@@ -1,8 +1,9 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { isExclusionViolation, one, q, tx, type Db, pool } from "./db";
-import { addDays, todayLA } from "./dates";
-import { allInPrice, calculateQuote, type AllInPrice, type Extra, type Fee, type NightlyOverride, type Promo, type Quote, type QuoteInput, type RateRule, type Tax, type VehiclePricing } from "./pricing";
+import { addDays, diffDays, todayLA } from "./dates";
+import { allInPrice, calculateQuote, type AllInPrice, type Extra, type Fee, type NightlyOverride, type Promo, type Quote, type QuoteInput, type QuoteLine, type RateRule, type Tax, type VehiclePricing } from "./pricing";
 import { getSettings } from "./settings";
 import { audit } from "./audit";
 import { randomBytes } from "node:crypto";
@@ -189,7 +190,8 @@ export async function createBookingRequest(input: RequestInput): Promise<Booking
          VALUES ($1,$2,$3,'direct',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20, CASE WHEN $4 = 'approved' THEN now() END, $21, $22, $23)
          RETURNING *`,
         [makeRef(), vehicle.id, input.customerId, status, input.start, input.end, input.guests ?? null, petCount > 0, !!input.delivery,
-          input.deliveryAddress ?? null, input.deliveryMiles ?? null, input.message?.slice(0, 2000) ?? null, JSON.stringify(quote),
+          input.deliveryAddress ?? null, input.deliveryMiles ?? null, input.message?.slice(0, 2000) ?? null,
+          JSON.stringify({ ...quote, selection: { extras: input.extras ?? [], petCount, delivery: !!input.delivery, deliveryMiles: input.deliveryMiles ?? null } }),
           quote.totalCents, quote.depositCents, quote.reservationPaymentCents, quote.balanceDueDate, quote.promo?.id ?? null,
           paymentDue ?? holdExpires, paymentDue, petCount,
           // This RV's own pickup/return times, else the general ones from Settings
@@ -311,18 +313,119 @@ export async function setBookingStatus(id: string, adminId: string, status: "in_
 }
 
 /** Owner changes dates of an existing booking (validated against the exclusion constraint). */
-export async function changeBookingDates(id: string, adminId: string, start: string, end: string, newTotalCents?: number) {
+/** A charge, add-on or credit the owner added to a booking after it was requested. Kept through repricing. */
+export type AddedLine = QuoteLine & { id: string; added: true; addedAt: string };
+type StoredQuote = Quote & { manual?: boolean; selection?: { extras: { id: string; qty: number }[]; petCount: number; delivery: boolean; deliveryMiles: number | null } };
+const OPEN_FOR_CHANGES = ["requested", "approved", "confirmed", "active"];
+const sumLines = (lines: { amountCents: number }[]) => lines.reduce((t, l) => t + l.amountCents, 0);
+
+/** New total for a changed booking: the reservation payment is re-split only while it hasn't been paid yet. */
+async function saveQuote(c: PoolClient, b: Booking, quote: StoredQuote, extra: { start?: string; end?: string; petCount?: number; guests?: number | null } = {}) {
+  const total = Math.max(0, sumLines(quote.lines));
+  quote.totalCents = total;
+  const settings = await getSettings(c);
+  const reservation = ["requested", "approved"].includes(b.status) && !quote.manual
+    ? Math.min(total, Math.round((total * settings.pricing.reservationPaymentBps) / 10000)) : Math.min(b.reservation_payment_cents, total);
+  quote.reservationPaymentCents = reservation;
+  quote.balanceCents = total - reservation;
+  await q(`UPDATE bookings SET quote=$2, total_cents=$3, reservation_payment_cents=$4, start_date=coalesce($5,start_date), end_date=coalesce($6,end_date),
+             pet_count=coalesce($7,pet_count), pets=coalesce($7,pet_count) > 0, guests=coalesce($8,guests), updated_at=now() WHERE id=$1`,
+    [b.id, JSON.stringify(quote), total, reservation, extra.start ?? null, extra.end ?? null, extra.petCount ?? null, extra.guests ?? null], c);
+  return total;
+}
+
+/** Owner adds a charge, add-on or credit (negative) to an open booking. The balance due at pickup changes with it. */
+export async function addBookingCharge(id: string, adminId: string, line: { label: string; detail?: string; amountCents: number; kind: "extra" | "fee" | "discount" }) {
   return tx(async (c) => {
     const b = await lockBooking(c, id);
-    if (!["requested", "approved", "confirmed"].includes(b.status)) throw new BookingError("Only open bookings can be modified.");
-    if (end <= start) throw new BookingError("Return must be after pickup.");
-    const updated = { ...b, start_date: start, end_date: end };
-    const kind = b.status === "confirmed" ? "confirmed" : "hold";
-    await setOccupancy(c, updated, kind, kind === "hold" ? new Date(b.hold_expires_at ?? Date.now() + 86400_000) : null);
-    await q("UPDATE bookings SET start_date=$2, end_date=$3, total_cents=coalesce($4,total_cents), updated_at=now() WHERE id=$1", [id, start, end, newTotalCents ?? null], c);
-    await logEvent(c, id, "modified", `Dates changed ${b.start_date}→${start}, ${b.end_date}→${end}`, adminId);
-    await audit(adminId, "booking.modify", "booking", id, { from: [b.start_date, b.end_date], to: [start, end], newTotalCents }, null, c);
+    if (!OPEN_FOR_CHANGES.includes(b.status)) throw new BookingError("Charges can only be added to open bookings. After the trip, use Payments → charge the guest.");
+    if (!line.label.trim() || !Number.isInteger(line.amountCents) || line.amountCents === 0) throw new BookingError("Enter a name and an amount.");
+    const quote = b.quote as StoredQuote;
+    const added: AddedLine = { id: randomUUID(), added: true, addedAt: new Date().toISOString(), code: "added", kind: line.kind, label: line.label.trim().slice(0, 120), detail: line.detail?.slice(0, 200) || undefined, amountCents: line.amountCents, taxable: false };
+    quote.lines = [...quote.lines, added];
+    if (sumLines(quote.lines) < 0) throw new BookingError("A credit can't make the total negative.");
+    const before = b.total_cents;
+    const total = await saveQuote(c, b, quote);
+    await logEvent(c, id, "modified", `${line.amountCents < 0 ? "Credit" : "Charge"} added: ${added.label} ${(line.amountCents / 100).toFixed(2)} (total ${(before / 100).toFixed(2)} → ${(total / 100).toFixed(2)})`, adminId);
+    await audit(adminId, "booking.charge_add", "booking", id, { line: added, before, total }, null, c);
+    return { before, total, line: added };
   });
+}
+
+export async function removeBookingCharge(id: string, adminId: string, lineId: string) {
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    if (!OPEN_FOR_CHANGES.includes(b.status)) throw new BookingError("Only open bookings can be changed.");
+    const quote = b.quote as StoredQuote;
+    const line = quote.lines.find((l) => (l as AddedLine).added && (l as AddedLine).id === lineId);
+    if (!line) throw new BookingError("That charge was not found (only charges you added can be removed).");
+    quote.lines = quote.lines.filter((l) => l !== line);
+    if (sumLines(quote.lines) < 0) throw new BookingError("Removing this would make the total negative.");
+    const before = b.total_cents;
+    const total = await saveQuote(c, b, quote);
+    await logEvent(c, id, "modified", `Removed: ${line.label} (total ${(before / 100).toFixed(2)} → ${(total / 100).toFixed(2)})`, adminId);
+    await audit(adminId, "booking.charge_remove", "booking", id, { line, before, total }, null, c);
+    return { before, total, line };
+  });
+}
+
+/**
+ * Owner changes an open booking: dates, number of pets, travelers. With reprice=true the rental, fees and the guest's
+ * add-ons are recalculated at today's rates (owner-added charges are kept); otherwise the existing lines are kept.
+ * newTotalCents, if given, wins: the difference is shown as an "Owner adjustment" line so the itemization always adds up.
+ */
+export async function modifyBooking(id: string, adminId: string, input: { start: string; end: string; petCount?: number; guests?: number | null; reprice: boolean; newTotalCents?: number }) {
+  return tx(async (c) => {
+    const b = await lockBooking(c, id);
+    if (!OPEN_FOR_CHANGES.includes(b.status)) throw new BookingError("Only open bookings can be modified.");
+    if (input.end <= input.start) throw new BookingError("Return must be after pickup.");
+    const old = b.quote as StoredQuote;
+    const petCount = input.petCount ?? b.pet_count ?? 0;
+    const added = old.lines.filter((l) => (l as AddedLine).added && l.label !== "Owner adjustment");
+    let quote: StoredQuote;
+    const datesChanged = input.start !== b.start_date || input.end !== b.end_date;
+    if (input.reprice && !old.manual) {
+      const vehicle = (await getVehicle(b.vehicle_id, c))!;
+      const data = await loadPricingData(vehicle.id, c);
+      const extrasSel = old.selection?.extras ?? old.lines.filter((l) => l.code.startsWith("extra:")).map((l) => {
+        const x = data.extras.find((e) => `extra:${e.id}` === l.code);
+        const unit = x ? (x.calc === "per_night" ? x.amount_cents * (old.nights || 1) : x.amount_cents) : 0;
+        return { id: l.code.slice(6), qty: unit > 0 ? Math.max(1, Math.round(l.amountCents / unit)) : 1 };
+      });
+      const settings = await getSettings(c);
+      const fresh = calculateQuote(vehicle, data, settings.pricing, {
+        start: input.start, end: input.end, petCount, pets: petCount > 0, extras: extrasSel,
+        delivery: old.selection?.delivery ?? b.delivery_requested, deliveryMiles: old.selection?.deliveryMiles ?? undefined, today: input.start, // owner's change: no lead-time rules
+      });
+      if (vehicle.base_nightly_cents <= 0) throw new BookingError("This RV has no nightly rate set, so it can't be repriced. Enter a new total instead.");
+      quote = { ...fresh, selection: { extras: extrasSel, petCount, delivery: old.selection?.delivery ?? b.delivery_requested, deliveryMiles: old.selection?.deliveryMiles ?? null }, lines: [...fresh.lines, ...added] };
+    } else {
+      // Keep every line; a previous owner adjustment is replaced only when a new total is entered.
+      const keep = input.newTotalCents != null ? old.lines.filter((l) => !((l as AddedLine).added && l.label === "Owner adjustment")) : old.lines;
+      quote = { ...old, start: input.start, end: input.end, nights: diffDays(input.start, input.end), lines: keep };
+    }
+    if (input.newTotalCents != null) {
+      const diff = input.newTotalCents - sumLines(quote.lines);
+      if (diff !== 0) quote.lines = [...quote.lines, { id: randomUUID(), added: true, addedAt: new Date().toISOString(), code: "added", kind: diff < 0 ? "discount" : "fee", label: "Owner adjustment", amountCents: diff, taxable: false } as AddedLine];
+    }
+    if (sumLines(quote.lines) < 0) throw new BookingError("The new total can't be negative.");
+    if (datesChanged) {
+      const kind = b.status === "requested" || b.status === "approved" ? "hold" : "confirmed";
+      await setOccupancy(c, { ...b, start_date: input.start, end_date: input.end }, kind, kind === "hold" ? new Date(b.hold_expires_at ?? Date.now() + 86400_000) : null);
+    }
+    const before = b.total_cents;
+    const total = await saveQuote(c, b, quote, { start: input.start, end: input.end, petCount, guests: input.guests ?? null });
+    const what = [datesChanged && `dates ${b.start_date}→${input.start}, ${b.end_date}→${input.end}`, petCount !== (b.pet_count ?? 0) && `pets ${b.pet_count ?? 0}→${petCount}`,
+      input.guests != null && input.guests !== b.guests && `travelers ${b.guests ?? "?"}→${input.guests}`, total !== before && `total ${(before / 100).toFixed(2)}→${(total / 100).toFixed(2)}`].filter(Boolean).join("; ");
+    await logEvent(c, id, "modified", `Booking changed: ${what || "no changes"}`, adminId);
+    await audit(adminId, "booking.modify", "booking", id, { from: [b.start_date, b.end_date, b.pet_count, b.guests, before], to: [input.start, input.end, petCount, input.guests, total], reprice: input.reprice }, null, c);
+    return { before, total, summary: what };
+  });
+}
+
+/** Kept for existing callers: change dates and optionally set a new total without repricing. */
+export async function changeBookingDates(id: string, adminId: string, start: string, end: string, newTotalCents?: number) {
+  return modifyBooking(id, adminId, { start, end, reprice: false, newTotalCents });
 }
 
 export type ManualBookingInput = {

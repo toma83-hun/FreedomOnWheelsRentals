@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type Stripe from "stripe";
 import { pool, q, one } from "@/lib/db";
-import { approveBooking, buildQuote, cancelBooking, createBookingRequest, BookingError, declineBooking, getVehicle } from "@/lib/booking";
+import { addBookingCharge, approveBooking, buildQuote, cancelBooking, createBookingRequest, BookingError, declineBooking, getVehicle, modifyBooking, removeBookingCharge } from "@/lib/booking";
 import { assertPaymentsAllowed, completeSimulatedPayment, handleStripeEvent, settlePayment, startCheckout, PaymentError } from "@/lib/payments";
 import { tx } from "@/lib/db";
 import { addDays, todayLA } from "@/lib/dates";
@@ -228,5 +228,48 @@ describe("calendar price overrides", () => {
     // A guest who saw the old total is told about the change instead of being charged a different amount silently.
     await expect(createBookingRequest({ vehicleId, customerId: guestB, start: d(70), end: d(73), guests: 2, expectedTotalCents: 3 * 20000 })).rejects.toThrow(/price for these dates changed/);
     await expect(createBookingRequest({ vehicleId, customerId: guestB, start: d(70), end: d(73), guests: 2, expectedTotalCents: after.totalCents })).resolves.toBeTruthy();
+  });
+});
+
+describe("owner changes to an existing booking", () => {
+  const confirm = async (id: string) => q("UPDATE bookings SET status='confirmed' WHERE id=$1", [id]);
+  it("adds and removes an add-on after confirmation; the total and itemization follow", async () => {
+    const b = await req(guestA, d(40), d(43)); // 3 nights × $200
+    await confirm(b.id);
+    const r = await addBookingCharge(b.id, adminId, { label: "Burning Man cleaning fee", amountCents: 200000, kind: "extra" });
+    expect(r.total).toBe(60000 + 200000);
+    const row = await one<{ total_cents: number; quote: { lines: { label: string; added?: boolean; id?: string }[]; totalCents: number } }>("SELECT total_cents, quote FROM bookings WHERE id=$1", [b.id]);
+    expect(row!.total_cents).toBe(260000);
+    expect(row!.quote.totalCents).toBe(260000);
+    const line = row!.quote.lines.find((l) => l.added)!;
+    expect(line.label).toBe("Burning Man cleaning fee");
+    await addBookingCharge(b.id, adminId, { label: "Loyalty credit", amountCents: -5000, kind: "discount" });
+    expect((await removeBookingCharge(b.id, adminId, line.id!)).total).toBe(55000);
+    await expect(addBookingCharge(b.id, adminId, { label: "Too big", amountCents: -100000, kind: "discount" })).rejects.toBeInstanceOf(BookingError);
+  });
+
+  it("reprices new dates and pets at current rates, keeps added charges, and moves the calendar hold", async () => {
+    const b = await req(guestA, d(50), d(53));
+    await confirm(b.id);
+    await q("UPDATE occupancy SET kind='confirmed', expires_at=NULL WHERE booking_id=$1", [b.id]);
+    await addBookingCharge(b.id, adminId, { label: "Cleaning", amountCents: 10000, kind: "extra" });
+    const r = await modifyBooking(b.id, adminId, { start: d(50), end: d(55), reprice: true });
+    expect(r.total).toBe(5 * 20000 + 10000);
+    const occ = await one<{ upper: string }>("SELECT upper(period)::text upper FROM occupancy WHERE booking_id=$1 AND active", [b.id]);
+    expect(occ!.upper).toBe(d(55));
+    // the old nights are free again for someone else, the new ones are not
+    await expect(req(guestB, d(54), d(57))).rejects.toBeInstanceOf(BookingError);
+    // an owner-set total is shown as an adjustment so the lines still add up
+    const t = await modifyBooking(b.id, adminId, { start: d(50), end: d(55), reprice: false, newTotalCents: 99000 });
+    expect(t.total).toBe(99000);
+    const row = await one<{ quote: { lines: { amountCents: number; label: string }[] } }>("SELECT quote FROM bookings WHERE id=$1", [b.id]);
+    expect(row!.quote.lines.reduce((s, l) => s + l.amountCents, 0)).toBe(99000);
+    expect(row!.quote.lines.some((l) => l.label === "Owner adjustment")).toBe(true);
+  });
+
+  it("refuses to move a booking onto taken dates", async () => {
+    const a = await req(guestA, d(80), d(83));
+    await req(guestB, d(84), d(87));
+    await expect(modifyBooking(a.id, adminId, { start: d(80), end: d(85), reprice: true })).rejects.toBeInstanceOf(BookingError);
   });
 });
