@@ -1,0 +1,62 @@
+# Manual maintenance jobs for the PRIVATE STAGING site only (Actions → staging-maintenance → Run workflow).
+# purge-test-data: removes all bookings and @example.test accounts (keeps owner@example.test and guest@example.test),
+# keeping the fleet, photos, prices, settings and content. Refuses any project that is not fow-staging-*.
+name: staging-maintenance
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Task"
+        required: true
+        type: choice
+        options: [purge-test-data-dry-run, purge-test-data]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read staging settings
+        run: |
+          set -a; . deploy/staging.env; set +a
+          case "$GCP_PROJECT" in fow-staging-*) ;; *) echo "::error::Refusing: '$GCP_PROJECT' is not a staging project."; exit 1;; esac
+          [ -n "${GCP_PROJECT_NUMBER:-}" ] || { echo "::error::Staging is not set up."; exit 1; }
+          for k in GCP_PROJECT GCP_PROJECT_NUMBER GCP_REGION; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
+          echo "APP_URL=https://fow-$GCP_PROJECT_NUMBER.$GCP_REGION.run.app" >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ env.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: fow-deployer@${{ env.GCP_PROJECT }}.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: ${{ inputs.task }}
+        env:
+          SITE_MODE: preview
+          PAYMENTS_MODE: simulated
+          ALLOW_LIVE_PAYMENTS: "no"
+          STORAGE_DRIVER: s3
+        run: |
+          umask 077
+          gcloud secrets versions access latest --secret fow-app-env --project "$GCP_PROJECT" > "$RUNNER_TEMP/app.env"
+          trap 'rm -f "$RUNNER_TEMP/app.env"' EXIT
+          npm ci
+          case "${{ inputs.task }}" in
+            purge-test-data-dry-run) ENV_FILE="$RUNNER_TEMP/app.env" npx tsx --conditions=react-server scripts/purge-test-data.ts --dry-run ;;
+            purge-test-data) ENV_FILE="$RUNNER_TEMP/app.env" npx tsx --conditions=react-server scripts/purge-test-data.ts --confirm-staging ;;
+          esac
