@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { submitRequest } from "./actions";
 
-export function RequestForm(props: { vehicleId: string; expectedTotalCents: number; start: string; end: string; pets: boolean; extras: { id: string; qty: number }[]; promo: string; user: { name: string; phone: string }; holdHours: number; autoConfirm: boolean }) {
+export function RequestForm(props: { vehicleId: string; expectedTotalCents: number; start: string; end: string; pets: number; extras: { id: string; qty: number }[]; promo: string; user: { name: string; phone: string }; holdHours: number; autoConfirm: boolean }) {
   const [s, action, pending] = useActionState(submitRequest, null);
   return (
     <form action={action} className="card space-y-5 p-6">
@@ -12,7 +12,7 @@ export function RequestForm(props: { vehicleId: string; expectedTotalCents: numb
       <input type="hidden" name="expectedTotal" value={props.expectedTotalCents} />
       <input type="hidden" name="end" value={props.end} />
       <input type="hidden" name="promo" value={props.promo} />
-      <input type="hidden" name="pets" value={props.pets ? "1" : ""} />
+      <input type="hidden" name="pets" value={String(props.pets)} />
       <input type="hidden" name="extras" value={JSON.stringify(props.extras)} />
       <p className="text-sm text-forest-900">Requesting as <strong>{props.user.name}</strong></p>
       <div className="grid gap-4 sm:grid-cols-2">

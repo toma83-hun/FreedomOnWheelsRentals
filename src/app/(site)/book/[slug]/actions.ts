@@ -35,11 +35,11 @@ export async function submitRequest(_: unknown, fd: FormData): Promise<{ error?:
   if (!user.phone || user.phone !== d.phone) await q("UPDATE users SET phone=$2 WHERE id=$1", [user.id, d.phone]);
   let bookingId: string;
   try {
-    const b = await createBookingRequest({ vehicleId: d.vehicleId, customerId: user.id, start: d.start, end: d.end, guests: d.guests, pets: d.pets === "1", extras, promoCode: null /* promo codes are switched off */, message: d.message, expectedTotalCents: d.expectedTotal });
+    const b = await createBookingRequest({ vehicleId: d.vehicleId, customerId: user.id, start: d.start, end: d.end, guests: d.guests, pets: (parseInt(d.pets ?? "0", 10) || 0) > 0, petCount: Math.max(0, Math.min(10, parseInt(d.pets ?? "0", 10) || 0)), extras, promoCode: null /* promo codes are switched off */, message: d.message, expectedTotalCents: d.expectedTotal });
     bookingId = b.id;
     const v = await getVehicle(d.vehicleId);
     await q("INSERT INTO analytics_events(name, path, visitor_hash, vehicle_id, booking_id, value_cents) VALUES ('request_submitted', $1, 'server', $2, $3, $4)", [`/book/${v?.slug}`, d.vehicleId, b.id, b.total_cents]);
-    await notifyOwner({ subject: `New booking request ${b.ref}`, body: `${user.name} requested the ${v?.name} for ${prettyDate(d.start)} → ${prettyDate(d.end)} (${usd(b.total_cents)}). ${d.guests} guests${d.pets === "1" ? ", with pets" : ""}.${d.message ? `\n\n“${d.message.slice(0, 300)}”` : ""}`, url: `/admin/bookings/${b.id}`, bookingId: b.id, dedupeKey: `request:${b.id}` });
+    await notifyOwner({ subject: `New booking request ${b.ref}`, body: `${user.name} requested the ${v?.name} for ${prettyDate(d.start)} → ${prettyDate(d.end)} (${usd(b.total_cents)}). ${d.guests} guests${(parseInt(d.pets ?? "0", 10) || 0) > 0 ? `, with ${parseInt(d.pets ?? "0", 10)} pet(s)` : ""}.${d.message ? `\n\n“${d.message.slice(0, 300)}”` : ""}`, url: `/admin/bookings/${b.id}`, bookingId: b.id, dedupeKey: `request:${b.id}` });
     await notifyCustomer(user.id, { subject: `We received your request — ${b.ref}`, body: b.status === "approved" ? `Your dates are approved! Please complete your reservation payment to confirm.` : `Thanks, ${user.name.split(" ")[0]}! Your dates (${prettyDate(d.start)} → ${prettyDate(d.end)}) are on hold while we review your request. We'll be in touch shortly.`, url: `/account/bookings/${b.id}`, bookingId: b.id });
   } catch (e) {
     if (e instanceof BookingError) return { error: e.message };

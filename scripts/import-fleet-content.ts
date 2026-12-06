@@ -22,7 +22,7 @@ loadEnv();
 const ROOT = path.resolve(import.meta.dirname, "..", "content");
 
 /** Text fields a listing file may set. Anything else in the file is ignored (keys starting with "_" are notes). */
-const VEHICLE_FIELDS = ["vehicle_class", "length_ft", "sleeps", "seatbelts", "tagline", "description", "specs", "amenities",
+const VEHICLE_FIELDS = ["name", "model", "vehicle_class", "length_ft", "sleeps", "seatbelts", "tagline", "description", "specs", "amenities",
   "included_equipment", "marketplace_ratings", "marketplace_reviews", "seo_title", "seo_description"] as const;
 const JSON_FIELDS = new Set(["specs", "amenities", "included_equipment", "marketplace_ratings", "marketplace_reviews"]);
 

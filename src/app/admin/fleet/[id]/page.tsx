@@ -41,6 +41,8 @@ export default async function EditVehicle({ params, searchParams }: { params: Pr
             <Field label="Amenities (one per line)" name="amenities" textarea rows={10} defaultValue={v.amenities.join("\n")} />
             <Field label="Included equipment (one per line)" name="equipment" textarea rows={5} defaultValue={v.included_equipment.join("\n")} />
             <div><label className="label" htmlFor="pets">Pets</label><select className="input" id="pets" name="pets" defaultValue={pets}><option value="ask">On request</option><option value="yes">Allowed</option><option value="no">Not allowed</option></select></div>
+            <Field label="Pickup time for this RV" name="pickup_time" defaultValue={(v.rules?.pickupTime as string) ?? ""} placeholder="e.g. 10:00 am" hint="Blank = the general time in Settings" />
+            <Field label="Return time for this RV" name="return_time" defaultValue={(v.rules?.returnTime as string) ?? ""} placeholder="e.g. 10:00 am" />
           </div>
         </Panel>
         <Panel title="Rates & rules">

@@ -41,7 +41,7 @@ export type BookingSettings = {
 export type PaymentSettings = {
   depositMethod: "authorization" | "charge_and_refund" | "manual";
   depositCollectDaysBefore: number;  // when the deposit hold/charge is requested
-  depositReleaseDaysAfter: number;   // target release after return inspection
+  depositReleaseHours: number;       // deposit returned within N hours after drop-off, minus fees owed
 };
 
 export type SiteSettings = {
@@ -113,7 +113,7 @@ export const DEFAULT_SETTINGS: AllSettings = {
   payment: {
     depositMethod: "authorization",
     depositCollectDaysBefore: 1,
-    depositReleaseDaysAfter: 3,
+    depositReleaseHours: 72,
   },
   site: {
     pricingConfirmed: false,

@@ -28,7 +28,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   const [availError, setAvailError] = useState<string | null>(null);
   const [start, setStart] = useState<string | null>(initialStart ?? null);
   const [end, setEnd] = useState<string | null>(initialEnd ?? null);
-  const [pets, setPets] = useState(false);
+  const [pets, setPets] = useState(0); // number of pets; pet fees are per pet
   const [selExtras, setSelExtras] = useState<Record<string, number>>({});
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,7 +96,7 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
   const params = new URLSearchParams();
   if (start) params.set("start", start);
   if (end) params.set("end", end);
-  if (pets) params.set("pets", "1");
+  if (pets > 0) params.set("pets", String(pets));
   const ex = Object.entries(selExtras).filter(([, q]) => q > 0).map(([id, q]) => `${id}:${q}`).join(",");
   if (ex) params.set("extras", ex);
 
@@ -146,7 +146,12 @@ export function BookingWidget({ slug, minNights, petsAllowed, deliveryOffered, e
       {minNights > 1 && <p className="mt-2 text-xs text-muted">{minNights}-night minimum (may be longer on holidays and events).</p>}
 
       {petsAllowed !== false && (
-        <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-forest-800" checked={pets} onChange={(e) => setPets(e.target.checked)} />Traveling with pets{petsAllowed == null && <span className="text-xs text-muted">(subject to approval)</span>}</label>
+        <div className="mt-4 flex items-center justify-between gap-3 text-sm">
+          <label htmlFor="pets-count">Pets{petsAllowed == null && <span className="ml-1 text-xs text-muted">(subject to approval)</span>}</label>
+          <select id="pets-count" className="input !w-auto !py-1.5" value={pets} onChange={(e) => setPets(Number(e.target.value))}>
+            <option value={0}>No pets</option>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} pet{n > 1 ? "s" : ""}</option>)}
+          </select>
+        </div>
       )}
       {extras.length > 0 && (
         <fieldset className="mt-4">

@@ -24,7 +24,7 @@ export type Vehicle = VehiclePricing & {
 export type BookingStatus = "requested" | "approved" | "confirmed" | "in_progress" | "completed" | "declined" | "cancelled" | "expired";
 export type Booking = {
   id: string; ref: string; vehicle_id: string; customer_id: string | null; source: string; status: BookingStatus;
-  start_date: string; end_date: string; guests: number | null; pets: boolean; delivery_requested: boolean;
+  start_date: string; end_date: string; guests: number | null; pets: boolean; pet_count: number; delivery_requested: boolean;
   delivery_address: string | null; customer_message: string | null; internal_notes: string | null; quote: Quote;
   total_cents: number; deposit_cents: number; reservation_payment_cents: number; balance_due_date: string | null;
   hold_expires_at: string | null; payment_due_at: string | null; external_ref: string | null; created_at: string;
@@ -141,6 +141,8 @@ export type RequestInput = {
   end: string;
   guests?: number;
   pets?: boolean;
+  /** How many pets (pet fees are per pet). Defaults to 1 when pets is true. */
+  petCount?: number;
   delivery?: boolean;
   deliveryAddress?: string;
   deliveryMiles?: number;
@@ -159,14 +161,15 @@ export async function createBookingRequest(input: RequestInput): Promise<Booking
       if (!vehicle || !vehicle.is_active) throw new BookingError("This RV is not currently available for booking.");
       if ((await liveBookingBlockers(vehicle, c)).length) throw new BookingError("Online booking for this RV opens soon. Please contact us about your dates.");
       const quote = await buildQuote(vehicle, {
-        start: input.start, end: input.end, pets: input.pets, delivery: input.delivery, deliveryMiles: input.deliveryMiles,
+        start: input.start, end: input.end, pets: input.pets, petCount: input.petCount, delivery: input.delivery, deliveryMiles: input.deliveryMiles,
         extras: input.extras, promoCode: input.promoCode,
       }, input.customerId, c);
+      const petCount = Math.max(0, Math.min(10, Math.floor(input.petCount ?? (input.pets ? 1 : 0))));
       if (!quote.ok) throw new BookingError(quote.errors.join(" "));
       if (input.expectedTotalCents != null && input.expectedTotalCents !== quote.totalCents)
         throw new BookingError(`The price for these dates changed while you were viewing them. The new total is $${(quote.totalCents / 100).toFixed(2)}. Please review the updated quote and send your request again.`);
       if (input.promoCode && quote.promoError) throw new BookingError(quote.promoError);
-      if (input.pets && vehicle.rules?.petsAllowed === false) throw new BookingError("Pets are not permitted in this RV.");
+      if (petCount > 0 && vehicle.rules?.petsAllowed === false) throw new BookingError("Pets are not permitted in this RV.");
 
       await releaseExpiredHolds(c);
       const holdExpires = new Date(Date.now() + settings.booking.holdHours * 3600_000);
@@ -175,13 +178,15 @@ export async function createBookingRequest(input: RequestInput): Promise<Booking
       const b = await one<Booking>(
         `INSERT INTO bookings (ref, vehicle_id, customer_id, source, status, start_date, end_date, guests, pets, delivery_requested,
             delivery_address, delivery_miles, customer_message, quote, total_cents, deposit_cents, reservation_payment_cents,
-            balance_due_date, promo_code_id, hold_expires_at, payment_due_at, approved_at)
-         VALUES ($1,$2,$3,'direct',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20, CASE WHEN $4 = 'approved' THEN now() END)
+            balance_due_date, promo_code_id, hold_expires_at, payment_due_at, approved_at, pet_count, pickup_time, return_time)
+         VALUES ($1,$2,$3,'direct',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20, CASE WHEN $4 = 'approved' THEN now() END, $21, $22, $23)
          RETURNING *`,
-        [makeRef(), vehicle.id, input.customerId, status, input.start, input.end, input.guests ?? null, !!input.pets, !!input.delivery,
+        [makeRef(), vehicle.id, input.customerId, status, input.start, input.end, input.guests ?? null, petCount > 0, !!input.delivery,
           input.deliveryAddress ?? null, input.deliveryMiles ?? null, input.message?.slice(0, 2000) ?? null, JSON.stringify(quote),
           quote.totalCents, quote.depositCents, quote.reservationPaymentCents, quote.balanceDueDate, quote.promo?.id ?? null,
-          paymentDue ?? holdExpires, paymentDue],
+          paymentDue ?? holdExpires, paymentDue, petCount,
+          // This RV's own pickup/return times, else the general ones from Settings
+          (vehicle.rules?.pickupTime as string) || settings.booking.pickupWindow || null, (vehicle.rules?.returnTime as string) || settings.booking.returnWindow || null],
         c,
       );
       if (!b) throw new Error("insert failed");

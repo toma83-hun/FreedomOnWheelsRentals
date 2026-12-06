@@ -74,3 +74,21 @@ These come from the Outdoorsy listing. They are business terms, so they stay off
 - Tire damage is the renter's responsibility, with a professional evaluation if disputed
 - RVshare listing: from $299–305/night
 - Winnebago: Burning Man pricing ($1,500/night, $2,000 cleaning, $3,000 deposit, $3,000 Reno delivery) and "message first" rule; free unlimited generator use; returning-guest loyalty discounts; early/late add-ons and delivery
+
+## Owner decisions (2026-12-06)
+| Topic | Decision | Applied |
+|---|---|---|
+| Engine | V10 | Fleetwood description and specs say "V10". "Godzilla" was dropped because Ford uses that name for its 7.3 L V8 |
+| Fleetwood slide-outs | 2 | Specs and amenities |
+| Generator | Both RVs have one; use is free | Description, specs, amenities; unlimited generator hours at $0 in the dashboard |
+| "33HB" | It's the floorplan/model, not part of the name | Name "Fleetwood Fortis"; model "Fortis 33HB" in specs. The web address keeps …-33hb |
+| Host name | Barbie | About page unchanged |
+| Winnebago beds | 3 beds, sleeps 5, dinette for kids | Sleeps 5; specs and description |
+| Pickup/return times | Fleetwood 10 am / 10 am; Winnebago 9 am / 9 am | Per-RV times in Admin → Fleet |
+| Flexible pickup | +2 hours: $150 Fleetwood, $100 Winnebago | Optional extras, per RV |
+| Prep fee | $250 per trip, both RVs | Admin → Pricing → Fees |
+| Security deposit | $1,500 Fleetwood, $1,000 Winnebago; collected at pickup; returned within 72 hours after drop-off, minus any fees owed | Admin → Fleet and Admin → Settings |
+| Mileage | 100 miles/night included; then $0.45/mile Fleetwood, $0.35/mile Winnebago | Admin → Fleet |
+| Pets | Allowed in both; $15 per pet per night | Admin → Fleet and Admin → Pricing. The booking form asks how many pets (up to 4) |
+| Payments | 50% at booking, 50% at pickup | Admin → Pricing (reservation 50%, balance due 0 days before pickup) |
+| Cancellation | Reservation payment refunded in full if cancelled more than 14 days before pickup; forfeited after that | Admin → Settings (tiers 15 days: 100%, 0 days: 0%) |

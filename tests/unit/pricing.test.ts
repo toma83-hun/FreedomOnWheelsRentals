@@ -78,6 +78,15 @@ describe("calculateQuote", () => {
     expect(q.totalCents).toBe(90000 + 15000 + 8000 + 9800);
   });
 
+  it("charges the pet fee per pet per night", () => {
+    const fees = [{ id: "f", vehicle_id: null, code: "pet", name: "Pet fee", calc: "per_night" as const, amount_cents: 1500, applies: "pets" as const, taxable: false, is_active: true }];
+    const two = calculateQuote(V, { ...empty, fees }, S, { ...base, pets: true, petCount: 2 });
+    expect(two.feesCents).toBe(1500 * 4 * 2);
+    expect(two.lines.find((l) => l.code === "fee:pet")?.detail).toBe("2 pets × 4 nights × $15.00");
+    expect(calculateQuote(V, { ...empty, fees }, S, { ...base, pets: true }).feesCents).toBe(1500 * 4); // legacy: pets=true means one pet
+    expect(calculateQuote(V, { ...empty, fees }, S, { ...base, petCount: 0 }).feesCents).toBe(0);
+  });
+
   it("uses only the largest discount when stacking is off", () => {
     const promo: Promo = { id: "p", code: "save10", kind: "percent", amount: 1000, min_nights: null, valid_from: null, valid_to: null, max_redemptions: null, redemptions: 0, vehicle_id: null, is_active: true };
     const s = { ...S, returningCustomerBps: 500, lengthOfStayDiscounts: [{ minNights: 3, bps: 1500 }] };

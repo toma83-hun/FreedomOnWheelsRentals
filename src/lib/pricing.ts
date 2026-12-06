@@ -89,6 +89,8 @@ export type QuoteInput = {
   start: string;
   end: string;
   pets?: boolean;
+  /** Number of pets; pet fees are charged per pet. Defaults to 1 when pets is true. */
+  petCount?: number;
   delivery?: boolean;
   deliveryMiles?: number;
   extras?: { id: string; qty: number }[];
@@ -287,14 +289,17 @@ export function calculateQuote(
 
   // Fees
   let feesCents = 0;
+  const petCount = Math.max(0, Math.min(10, Math.floor(input.petCount ?? (input.pets ? 1 : 0))));
   for (const f of data.fees) {
     if (!f.is_active || (f.vehicle_id && f.vehicle_id !== vehicle.id) || f.applies === "optional") continue;
-    if (f.applies === "pets" && !input.pets) continue;
+    if (f.applies === "pets" && petCount < 1) continue;
+    const per = f.applies === "pets" ? petCount : 1; // pet fees are charged per pet
+    const perTxt = per > 1 ? `${per} pets × ` : "";
     if (f.applies === "delivery" && !input.delivery) continue;
     let amt = 0;
     let detail: string | undefined;
-    if (f.calc === "flat") amt = f.amount_cents;
-    else if (f.calc === "per_night") { amt = f.amount_cents * nights; detail = `${nights} × $${(f.amount_cents / 100).toFixed(2)}`; }
+    if (f.calc === "flat") { amt = f.amount_cents * per; if (per > 1) detail = `${perTxt}$${(f.amount_cents / 100).toFixed(2)}`; }
+    else if (f.calc === "per_night") { amt = f.amount_cents * nights * per; detail = `${perTxt}${nights} nights × $${(f.amount_cents / 100).toFixed(2)}`; }
     else if (f.calc === "per_mile") { const m = Math.max(0, Math.round(input.deliveryMiles ?? 0)); amt = f.amount_cents * m; detail = `${m} mi × $${(f.amount_cents / 100).toFixed(2)}`; }
     else if (f.calc === "percent") { amt = Math.round((rentalAfterDiscount * f.amount_cents) / 10000); detail = `${f.amount_cents / 100}%`; }
     if (amt <= 0) continue;

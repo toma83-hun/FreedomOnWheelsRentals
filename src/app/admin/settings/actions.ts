@@ -30,7 +30,7 @@ export const saveBooking = adminAction(async (admin, fd) => {
     cancellationTiers: tiers, cancellationPolicyText: str(fd, "cancellationPolicyText", 3000), policiesApproved: bool(fd, "policiesApproved"),
     directBookingEnabled: bool(fd, "directBookingEnabled"), fuelPolicyText: str(fd, "fuelPolicyText", 1000),
   });
-  await saveSettings("payment", { depositMethod: (["authorization", "charge_and_refund", "manual"].includes(str(fd, "depositMethod")) ? str(fd, "depositMethod") : "authorization") as "authorization", depositCollectDaysBefore: int(fd, "depositCollectDaysBefore") ?? 1, depositReleaseDaysAfter: int(fd, "depositReleaseDaysAfter") ?? 3 });
+  await saveSettings("payment", { depositMethod: (["authorization", "charge_and_refund", "manual"].includes(str(fd, "depositMethod")) ? str(fd, "depositMethod") : "authorization") as "authorization", depositCollectDaysBefore: int(fd, "depositCollectDaysBefore") ?? 1, depositReleaseHours: int(fd, "depositReleaseHours") ?? 72 });
   await saveSettings("site", { announcement: str(fd, "announcement", 200), generatorClaimConfirmed: bool(fd, "generatorClaimConfirmed") });
   await audit(admin.id, "settings.booking", "settings", "booking");
   revalidatePublic();

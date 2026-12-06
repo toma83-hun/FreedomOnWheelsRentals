@@ -9,7 +9,7 @@ const Body = z.object({
   vehicle: z.string().max(100),
   start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  pets: z.boolean().optional(),
+  pets: z.union([z.boolean(), z.number().int().min(0).max(10)]).optional(),
   delivery: z.boolean().optional(),
   deliveryMiles: z.number().int().min(0).max(500).optional(),
   extras: z.array(z.object({ id: z.string().uuid(), qty: z.number().int().min(1).max(20) })).max(20).optional(),
@@ -26,6 +26,7 @@ export async function POST(req: Request) {
   // Live site: no prices are published until the owner has confirmed pricing, policies and the agreement.
   if ((await liveBookingBlockers(v)).length) return json({ quote: null, closed: true });
   const user = await getUser();
-  const quote = await buildQuote(v, { ...parsed.data, promoCode: null }, user?.id); // promo codes are switched off
+  const pets = parsed.data.pets;
+  const quote = await buildQuote(v, { ...parsed.data, pets: !!pets, petCount: typeof pets === "number" ? pets : pets ? 1 : 0, promoCode: null }, user?.id); // promo codes are switched off
   return json({ quote });
 }

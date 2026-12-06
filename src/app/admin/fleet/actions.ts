@@ -35,7 +35,8 @@ export const saveVehicle = adminAction(async (admin, fd) => {
   const id = str(fd, "id");
   const slug = str(fd, "slug", 100).toLowerCase().replace(/[^a-z0-9-]+/g, "-");
   if (!slug) throw new AdminInputError("URL slug is required");
-  const rules = { petsAllowed: str(fd, "pets") === "yes" ? true : str(fd, "pets") === "no" ? false : null, smokingAllowed: false };
+  const rules = { petsAllowed: str(fd, "pets") === "yes" ? true : str(fd, "pets") === "no" ? false : null, smokingAllowed: false,
+    pickupTime: str(fd, "pickup_time", 60) || null, returnTime: str(fd, "return_time", 60) || null };
   await q(`UPDATE vehicles SET name=$2, slug=$3, year=$4, make=$5, model=$6, vehicle_class=$7, length_ft=$8, sleeps=$9, seatbelts=$10, tagline=$11, description=$12,
            specs=$13, amenities=$14, included_equipment=$15, rules=$16, is_active=$17, data_verified=$18, sort_order=coalesce($19, sort_order),
            base_nightly_cents=$20, weekend_nightly_cents=$21, min_nights=$22, max_nights=$23, turnaround_days=$24, included_miles_per_night=$25, extra_mile_cents=$26,

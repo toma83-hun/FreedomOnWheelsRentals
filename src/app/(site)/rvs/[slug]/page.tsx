@@ -183,7 +183,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               <li>Minimum rental: {v.min_nights} nights.</li>
               <li>Mileage: {!settings.site.pricingConfirmed ? "the mileage allowance is confirmed with your quote" : v.included_miles_per_night == null ? "unlimited" : `${v.included_miles_per_night} miles per night included, then ${usd(v.extra_mile_cents, { cents: true })} per mile`}.</li>
               <li>{settings.booking.minDriverAge != null ? `Drivers must be ${settings.booking.minDriverAge}+ with a valid license` : "A valid driver's license is required"}{settings.booking.requireDriversLicense ? " (uploaded before pickup)" : ""}.</li>
-              {(settings.booking.pickupWindow || settings.booking.returnWindow) && <li>{[settings.booking.pickupWindow && `Pickup ${settings.booking.pickupWindow}`, settings.booking.returnWindow && `return ${settings.booking.returnWindow}`].filter(Boolean).join(", ")}.</li>}
+              {(() => { const pu = (v.rules?.pickupTime as string) || settings.booking.pickupWindow, re = (v.rules?.returnTime as string) || settings.booking.returnWindow;
+                return (pu || re) ? <li>{[pu && `Pickup ${pu}`, re && `return ${re}`].filter(Boolean).join(", ")}.</li> : null; })()}
+              <li>Refundable security deposit{settings.site.pricingConfirmed && v.security_deposit_cents > 0 ? ` of ${usd(v.security_deposit_cents)}` : ""}{settings.payment.depositCollectDaysBefore === 0 ? ", collected at pickup" : ""}. It is returned within {settings.payment.depositReleaseHours} hours after drop-off, minus any fees owed.</li>
               {settings.booking.policiesApproved && settings.booking.fuelPolicyText && <li>{settings.booking.fuelPolicyText}</li>}
               <li>{settings.business.pickupLocationNote}</li>
               <li><Link className="underline" href="/policies">Read full rental policies</Link></li>

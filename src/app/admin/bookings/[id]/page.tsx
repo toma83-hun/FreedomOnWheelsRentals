@@ -131,7 +131,7 @@ export default async function AdminBooking({ params, searchParams }: { params: P
             {b.customer_id ? (
               <div className="text-sm"><Link className="font-semibold underline" href={`/admin/customers/${b.customer_id}`}>{b.name}</Link>{prior && prior.n > 0 && <span className="ml-2 rounded-full bg-gold-400/30 px-2 py-0.5 text-xs font-semibold">Returning guest</span>}
                 <p className="mt-1"><a className="underline" href={`mailto:${b.email}`}>{b.email}</a></p>{b.phone && <p><a className="underline" href={`tel:${b.phone}`}>{b.phone}</a></p>}
-                <p className="mt-2 text-muted">{b.guests ?? "?"} guests{b.pets ? " · bringing pets" : ""}</p>
+                <p className="mt-2 text-muted">{b.guests ?? "?"} guests{b.pets ? ` · ${b.pet_count || 1} pet${(b.pet_count || 1) > 1 ? "s" : ""}` : ""}</p>
                 {b.customer_message && <p className="mt-2 rounded-lg bg-sand-100 p-3">“{b.customer_message}”</p>}
               </div>) : <p className="text-sm text-muted">No linked customer account.</p>}
           </Panel>
